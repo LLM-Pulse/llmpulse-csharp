@@ -12,7 +12,8 @@ Name | Type | Description | Notes
 **ProjectIds** | **List&lt;int&gt;** | The projects the key is limited to; empty for an account-wide key. | 
 **CreatedAt** | **DateTime** |  | 
 **LastUsedAt** | **DateTime** | Updated at most once a minute. | 
-**RevokedAt** | **DateTime** |  | 
+**RevokedAt** | **DateTime** | When the key was revoked; null for a key that was never revoked, including one that only expired. | 
+**ExpiresAt** | **DateTime** | When the key stops working, set when it is created; null for a key that never expires. A key past this time answers ERR_REVOKED_API_KEY, as a revoked key does. | [optional] 
 
 [[Back to Model list]](../../README.md#documentation-for-models) [[Back to API list]](../../README.md#documentation-for-api-endpoints) [[Back to README]](../../README.md)
 

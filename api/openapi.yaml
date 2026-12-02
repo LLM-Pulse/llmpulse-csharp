@@ -9,7 +9,7 @@ info:
     name: MIT
     url: https://opensource.org/license/mit
   title: LLM Pulse API
-  version: 1.108.0
+  version: 1.109.0
 servers:
 - description: Production API
   url: https://api.llmpulse.ai/api/v1
@@ -191,16 +191,17 @@ paths:
         \ for callers who can access Billing and Plans in the app (the account owner,\
         \ or a team member with billing access); everyone else gets the same response\
         \ without that key. requests_per_minute is the ceiling of the key used for\
-        \ the call, not a fixed number. For a key limited to some projects, the response\
-        \ carries nothing about the rest of the account: plan, plan_name, subscription\
-        \ and limits.team_members are absent, api_key_project_ids lists the key's\
-        \ projects, limits.prompts.used counts those projects' prompts, limits.prompts,\
-        \ limits.intelligence_tasks, the two GEO audit quotas and limits.prompt_executions\
-        \ show only remaining and unlimited (the capacity the key can still spend,\
-        \ without the account total), limits.pitch_projects and limits.agent_usage\
-        \ are absent, and the projects quota is capped at the projects it reaches.\
-        \ tracking_frequency stays, as the cadence those projects' data is collected\
-        \ at."
+        \ the call, not a fixed number, and api_key_expires_at is when that key stops\
+        \ working (null when it never expires, and for OAuth). For a key limited to\
+        \ some projects, the response carries nothing about the rest of the account:\
+        \ plan, plan_name, subscription and limits.team_members are absent, api_key_project_ids\
+        \ lists the key's projects, limits.prompts.used counts those projects' prompts,\
+        \ limits.prompts, limits.intelligence_tasks, the two GEO audit quotas and\
+        \ limits.prompt_executions show only remaining and unlimited (the capacity\
+        \ the key can still spend, without the account total), limits.pitch_projects\
+        \ and limits.agent_usage are absent, and the projects quota is capped at the\
+        \ projects it reaches. tracking_frequency stays, as the cadence those projects'\
+        \ data is collected at."
       operationId: getAccount
       responses:
         "200":
@@ -18449,8 +18450,9 @@ paths:
         \ first, revoked and expired ones included: name, the visible prefix of the\
         \ token, scope (read or read_write), the projects a key is limited to (project_scoped,\
         \ project_ids; an empty list on an account-wide key), when it was created\
-        \ and last used, and when it was revoked (null for a key that expired without\
-        \ being revoked). The secret token is only ever returned once, by POST /api_keys.\
+        \ and last used, when it was revoked (null for a key that expired without\
+        \ being revoked) and when it expires (expires_at, null for a key that never\
+        \ expires). The secret token is only ever returned once, by POST /api_keys.\
         \ Requires an account-wide `read_write` scope API key: a key limited to some\
         \ projects answers ERR_KEY_PROJECT_SCOPED. Still answers after the account\
         \ moves below the Scale plan, so old keys can be found and revoked. A team\
@@ -18509,7 +18511,7 @@ paths:
       tags:
       - API Keys
       x-llms-description: "Your API keys, newest first, with their name, visible prefix,\
-        \ scope, projects, last use and revocation; never the secret."
+        \ scope, projects, last use, revocation and expiry; never the secret."
       x-rest-only: "Minting and revoking credentials stays off AI clients, so a prompt\
         \ injection cannot create, list or revoke keys."
       x-write: true
@@ -35122,6 +35124,7 @@ components:
         created_at: 2000-01-23T04:56:07.000+00:00
         last_used_at: 2000-01-23T04:56:07.000+00:00
         revoked_at: 2000-01-23T04:56:07.000+00:00
+        expires_at: 2000-01-23T04:56:07.000+00:00
       properties:
         id:
           type: integer
@@ -35155,6 +35158,15 @@ components:
           nullable: true
           type: string
         revoked_at:
+          description: "When the key was revoked; null for a key that was never revoked,\
+            \ including one that only expired."
+          format: date-time
+          nullable: true
+          type: string
+        expires_at:
+          description: "When the key stops working, set when it is created; null for\
+            \ a key that never expires. A key past this time answers ERR_REVOKED_API_KEY,\
+            \ as a revoked key does."
           format: date-time
           nullable: true
           type: string
@@ -37911,6 +37923,7 @@ components:
         api_key_project_ids:
         - 0
         - 0
+        api_key_expires_at: 2000-01-23T04:56:07.000+00:00
         subscription:
           status: status
           trialing: true
@@ -38002,6 +38015,12 @@ components:
             type: integer
           nullable: true
           type: array
+        api_key_expires_at:
+          description: "When the calling API key stops working; null for a key that\
+            \ never expires, and for OAuth"
+          format: date-time
+          nullable: true
+          type: string
         subscription:
           $ref: "#/components/schemas/getAccount_200_response_subscription"
         limits:
@@ -38913,6 +38932,7 @@ components:
           created_at: 2000-01-23T04:56:07.000+00:00
           last_used_at: 2000-01-23T04:56:07.000+00:00
           revoked_at: 2000-01-23T04:56:07.000+00:00
+          expires_at: 2000-01-23T04:56:07.000+00:00
         - id: 5
           name: name
           prefix: prefix
@@ -38924,6 +38944,7 @@ components:
           created_at: 2000-01-23T04:56:07.000+00:00
           last_used_at: 2000-01-23T04:56:07.000+00:00
           revoked_at: 2000-01-23T04:56:07.000+00:00
+          expires_at: 2000-01-23T04:56:07.000+00:00
         request_id: request_id
       properties:
         page:
@@ -38988,6 +39009,7 @@ components:
         created_at: 2000-01-23T04:56:07.000+00:00
         last_used_at: 2000-01-23T04:56:07.000+00:00
         revoked_at: 2000-01-23T04:56:07.000+00:00
+        expires_at: 2000-01-23T04:56:07.000+00:00
         token: token
         request_id: request_id
     revokeApiKey_200_response:
