@@ -7,7 +7,7 @@ Name | Type | Description | Notes
 **ProjectId** | **int** |  | 
 **Deleted** | **bool** | Always true | 
 **Name** | **string** | The deleted project&#39;s name | 
-**Note** | **string** | What happens next; the deletion cannot be undone | 
+**Note** | **string** | What happens next; the project can be restored in the app for 14 days, then it is deleted for good | 
 **RequestId** | **string** |  | 
 **Url** | **string** | The deleted project&#39;s website | 
 
