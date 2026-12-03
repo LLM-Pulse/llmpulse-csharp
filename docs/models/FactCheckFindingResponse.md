@@ -18,6 +18,7 @@ Name | Type | Description | Notes
 **Series** | [**List&lt;FactCheckSeriesPoint&gt;**](FactCheckSeriesPoint.md) | Share of the answers checked that repeat it, per tracking period | 
 **Truth** | **string** | What is true, from the brand&#39;s facts | [optional] 
 **FixedAt** | **DateTime** | When someone marked the source of the error fixed | [optional] 
+**FactSheet** | [**FactCheckSheetRef**](FactCheckSheetRef.md) |  | [optional] 
 **From** | **DateOnly** |  | [optional] 
 **To** | **DateOnly** |  | [optional] 
 **Explanation** | **string** | Why the claim is wrong | [optional] 

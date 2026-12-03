@@ -11,7 +11,7 @@ All URIs are relative to *https://api.llmpulse.ai/api/v1*
 
 <a id="getsentimenttags"></a>
 # **GetSentimentTags**
-> SentimentTagsResponse GetSentimentTags (int projectId, int range = null, DateTime from = null, DateTime to = null, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, string brandKind = null, string analysis = null, string topic = null, string query = null, string brand = null, string sort = null, string sortDir = null, int page = null, int perPage = null, string output = null)
+> SentimentTagsResponse GetSentimentTags (int projectId, int range = null, DateTime from = null, DateTime to = null, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, string brandKind = null, string analysis = null, string topic = null, string query = null, string brand = null, string sort = null, string sortDir = null, int page = null, int perPage = null, string output = null)
 
 Sentiment by tag (Growth plan or above)
 
@@ -29,6 +29,7 @@ One row per tag of the project with at least one analyzed mention, with the posi
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **brandKind** | **string** | Filter by brand kind: brand (own brand/products), brand_other (competitors/other brands), non_brand (generic, no brand named). For fair 1:1 brand-vs-competitor comparisons (visibility, share of voice), use non_brand: brand-focused prompts skew results toward the brand they name. The in-app Overview page applies non_brand by default. | [optional]  |
 | **analysis** | **string** | One sentiment level or a comma-separated list: very_positive, positive, neutral, negative, very_negative | [optional]  |
@@ -66,7 +67,7 @@ One row per tag of the project with at least one analyzed mention, with the posi
 
 <a id="getsentimenttopics"></a>
 # **GetSentimentTopics**
-> SentimentTopicsResponse GetSentimentTopics (int projectId, int range = null, DateTime from = null, DateTime to = null, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, string brandKind = null, string analysis = null, string topic = null, string query = null, string brand = null, string sort = null, string sortDir = null, int page = null, int perPage = null, string output = null)
+> SentimentTopicsResponse GetSentimentTopics (int projectId, int range = null, DateTime from = null, DateTime to = null, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, string brandKind = null, string analysis = null, string topic = null, string query = null, string brand = null, string sort = null, string sortDir = null, int page = null, int perPage = null, string output = null)
 
 Sentiment by topic (Growth plan or above)
 
@@ -84,6 +85,7 @@ One row per topic AI answers associate with the brand (topics are matched case-i
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **brandKind** | **string** | Filter by brand kind: brand (own brand/products), brand_other (competitors/other brands), non_brand (generic, no brand named). For fair 1:1 brand-vs-competitor comparisons (visibility, share of voice), use non_brand: brand-focused prompts skew results toward the brand they name. The in-app Overview page applies non_brand by default. | [optional]  |
 | **analysis** | **string** | One sentiment level or a comma-separated list: very_positive, positive, neutral, negative, very_negative | [optional]  |
@@ -159,7 +161,7 @@ Sentiment metric keys + labels + colors. For records, use /sentiments. Requires 
 
 <a id="listsentimentrecords"></a>
 # **ListSentimentRecords**
-> SentimentsResponse ListSentimentRecords (int projectId, int competitorId = null, bool brandOnly = null, string analysis = null, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, DateTime from = null, DateTime to = null, int page = null, int perPage = null)
+> SentimentsResponse ListSentimentRecords (int projectId, int competitorId = null, bool brandOnly = null, string analysis = null, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, DateTime from = null, DateTime to = null, int page = null, int perPage = null)
 
 List sentiment records (Growth plan or above)
 
@@ -177,6 +179,7 @@ Requires the Growth plan; lower tiers receive ERR_PLAN_REQUIRED.
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **from** | **DateTime** | Start of the window. Sent alone, the window runs from it to the end of today. A from later than to, or a window longer than 1,500 days, returns 422 ERR_INVALID_PARAM. | [optional]  |
 | **to** | **DateTime** | End of the window. A date-only value such as 2026-09-01 covers that whole day. Pass a full timestamp to end the window earlier. Sent without from, the window covers the 30 days that end on it. | [optional]  |

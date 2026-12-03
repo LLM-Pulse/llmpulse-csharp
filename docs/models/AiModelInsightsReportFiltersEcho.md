@@ -10,6 +10,7 @@ Name | Type | Description | Notes
 **Granularity** | **string** |  | 
 **Competitors** | **List&lt;int&gt;** | Competitor ids from the competitors parameter; empty when it was not given | 
 **CountryCode** | **string** | Comma-separated country codes | [optional] 
+**LocationId** | **string** | Comma-separated location ids or none | [optional] 
 **LanguageCode** | **string** | Comma-separated language codes | [optional] 
 **CollectionId** | **string** | Comma-separated collection ids | [optional] 
 **PromptType** | **string** | Comma-separated prompt types | [optional] 

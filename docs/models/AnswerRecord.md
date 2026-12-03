@@ -13,6 +13,9 @@ Name | Type | Description | Notes
 **MentionsCount** | **int** | Mentions of your brand in the answer | 
 **CitationsCount** | **int** | Citations of your brand in the answer | 
 **AppUrl** | **string** | Opens this answer in the app. The link names its project, so it opens there for any user with access to that project | 
+**LocationId** | **int** | Saved tracking location ID of this answer&#39;s prompt, or null for country-level prompts | [optional] 
+**LocationLabel** | **string** | Saved tracking location label of this answer&#39;s prompt, or null for country-level prompts | [optional] 
+**LocationKind** | **string** | Saved tracking location kind (city, neighborhood or point), or null for country-level prompts | [optional] 
 **ExecutedAt** | **DateTime** |  | 
 **DurationMs** | **decimal** | Milliseconds our pipeline spent processing the collected answer, rounded to one decimal place | 
 **NoResultReason** | **string** | Present only when no_result is true. declined &#x3D; the model declined to answer and response holds its reply; no_answer &#x3D; no answer could be collected | [optional] 

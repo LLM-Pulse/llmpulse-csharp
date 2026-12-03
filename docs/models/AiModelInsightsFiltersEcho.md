@@ -9,6 +9,7 @@ Name | Type | Description | Notes
 **To** | **DateTime** |  | [optional] 
 **Granularity** | **string** | day, week or month; day when not given | [optional] 
 **CountryCode** | **string** | Comma-separated country codes | [optional] 
+**LocationId** | **string** | Comma-separated location ids or none | [optional] 
 **LanguageCode** | **string** | Comma-separated language codes | [optional] 
 **CollectionId** | **string** | Comma-separated collection ids | [optional] 
 **PromptType** | **string** | Comma-separated prompt types | [optional] 

@@ -51,7 +51,7 @@ The profiles whose citations count as yours in the Owned Media and YouTube Intel
 
 <a id="getownedmediasummary"></a>
 # **GetOwnedMediaSummary**
-> OwnedMediaSummaryResponse GetOwnedMediaSummary (int projectId, string provider, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null)
+> OwnedMediaSummaryResponse GetOwnedMediaSummary (int projectId, string provider, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null)
 
 Get an owned-media summary
 
@@ -67,6 +67,7 @@ The numbers behind one Owned Media tab. kpis gives platform citations (total), y
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **brandKind** | **string** | Filter by brand kind: brand (own brand/products), brand_other (competitors/other brands), non_brand (generic, no brand named). For fair 1:1 brand-vs-competitor comparisons (visibility, share of voice), use non_brand: brand-focused prompts skew results toward the brand they name. The in-app Overview page applies non_brand by default. | [optional]  |
 | **range** | **int** | Number of days to look back (alternative to from/to, which win when both are given). A value that is not a plain positive number returns 422 ERR_INVALID_PARAM, even beside from/to. | [optional]  |
@@ -99,7 +100,7 @@ The numbers behind one Owned Media tab. kpis gives platform citations (total), y
 
 <a id="listownedmedia"></a>
 # **ListOwnedMedia**
-> OwnedMediaListResponse ListOwnedMedia (int projectId, string provider, int page = null, int perPage = null, string view = null, string store = null, bool owned = null, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null, string output = null)
+> OwnedMediaListResponse ListOwnedMedia (int projectId, string provider, int page = null, int perPage = null, string view = null, string store = null, bool owned = null, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null, string output = null)
 
 List owned-media citations
 
@@ -120,6 +121,7 @@ Which owned-media content AI answers cite, by platform. `provider` is required. 
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **brandKind** | **string** | Filter by brand kind: brand (own brand/products), brand_other (competitors/other brands), non_brand (generic, no brand named). For fair 1:1 brand-vs-competitor comparisons (visibility, share of voice), use non_brand: brand-focused prompts skew results toward the brand they name. The in-app Overview page applies non_brand by default. | [optional]  |
 | **range** | **int** | Number of days to look back (alternative to from/to, which win when both are given). A value that is not a plain positive number returns 422 ERR_INVALID_PARAM, even beside from/to. | [optional]  |
@@ -152,7 +154,7 @@ Which owned-media content AI answers cite, by platform. `provider` is required. 
 
 <a id="listownedmediacitingprompts"></a>
 # **ListOwnedMediaCitingPrompts**
-> OwnedMediaCitingPromptsResponse ListOwnedMediaCitingPrompts (int projectId, string provider, int page = null, int perPage = null, string url = null, string profile = null, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null, string output = null)
+> OwnedMediaCitingPromptsResponse ListOwnedMediaCitingPrompts (int projectId, string provider, int page = null, int perPage = null, string url = null, string profile = null, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null, string output = null)
 
 List the answers citing an owned-media item
 
@@ -172,6 +174,7 @@ The drill-down behind one row of an Owned Media or YouTube Intelligence table. P
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **brandKind** | **string** | Filter by brand kind: brand (own brand/products), brand_other (competitors/other brands), non_brand (generic, no brand named). For fair 1:1 brand-vs-competitor comparisons (visibility, share of voice), use non_brand: brand-focused prompts skew results toward the brand they name. The in-app Overview page applies non_brand by default. | [optional]  |
 | **range** | **int** | Number of days to look back (alternative to from/to, which win when both are given). A value that is not a plain positive number returns 422 ERR_INVALID_PARAM, even beside from/to. | [optional]  |
@@ -205,7 +208,7 @@ The drill-down behind one row of an Owned Media or YouTube Intelligence table. P
 
 <a id="listredditcitations"></a>
 # **ListRedditCitations**
-> RedditResponse ListRedditCitations (int projectId, int page = null, int perPage = null, string view = null, string subreddit = null, string author = null, string status = null, bool owned = null, string brand = null, string order = null, string direction = null, string model = null, string collectionId = null, string countryCode = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null, string output = null)
+> RedditResponse ListRedditCitations (int projectId, int page = null, int perPage = null, string view = null, string subreddit = null, string author = null, string status = null, bool owned = null, string brand = null, string order = null, string direction = null, string model = null, string collectionId = null, string countryCode = null, string locationId = null, string languageCode = null, string brandKind = null, int range = null, DateTime from = null, DateTime to = null, string output = null)
 
 List cited Reddit content
 
@@ -230,6 +233,7 @@ Which Reddit content AI answers cite for your tracked prompts. view=subreddits (
 | **model** | **string** | Filter by one AI model. It must be a model enabled for the API key&#39;s user: an unknown value, or a model the user has not enabled, returns 422 ERR_INVALID_PARAM with the valid values in the message. | [optional]  |
 | **collectionId** | **string** | One collection/tag ID or a comma-separated list of IDs. A query value is always a string on the wire, so it is typed as one: the previous integer-or-string union made generators emit a wrapper type they could not serialize. | [optional]  |
 | **countryCode** | **string** | One ISO country code or a comma-separated list (e.g. US,GB,DE) | [optional]  |
+| **locationId** | **string** | Filter by one or more saved location IDs (comma-separated) or \&quot;none\&quot; for prompts tracked for the whole country with no location. Omit to include all prompts. | [optional]  |
 | **languageCode** | **string** | One ISO language code or a comma-separated list (e.g. en,es,de) | [optional]  |
 | **brandKind** | **string** | Filter by brand kind: brand (own brand/products), brand_other (competitors/other brands), non_brand (generic, no brand named). For fair 1:1 brand-vs-competitor comparisons (visibility, share of voice), use non_brand: brand-focused prompts skew results toward the brand they name. The in-app Overview page applies non_brand by default. | [optional]  |
 | **range** | **int** | Number of days to look back (alternative to from/to, which win when both are given). A value that is not a plain positive number returns 422 ERR_INVALID_PARAM, even beside from/to. | [optional]  |

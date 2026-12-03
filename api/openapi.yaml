@@ -9,7 +9,7 @@ info:
     name: MIT
     url: https://opensource.org/license/mit
   title: LLM Pulse API
-  version: 1.110.0
+  version: 1.112.1
 servers:
 - description: Production API
   url: https://api.llmpulse.ai/api/v1
@@ -37,6 +37,10 @@ tags:
 - description: "The questions executed against the AI models every week, and the execution\
     \ records each run produces."
   name: Prompts
+- description: "Saved geographic tracking locations (city, neighborhood or exact point)\
+    \ attached to prompts. Currently rolling out; accounts outside the rollout receive\
+    \ ERR_INTEGRATION_UNAVAILABLE."
+  name: Locations
 - description: "Collections (labelled Tags in the app) group prompts by topic, funnel\
     \ stage or campaign so metrics can be filtered by them."
   name: Collections & Tags
@@ -1014,6 +1018,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -1332,6 +1347,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -1507,6 +1533,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -1822,6 +1859,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -1947,6 +1995,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -2086,6 +2145,229 @@ paths:
       x-llms-description: Top cited domains across AI responses with sortable mention/citation
         stats.
       x-mcp-tool: get_top_sources
+  /metrics/locations:
+    get:
+      description: "Per-location AI visibility comparison for every saved tracking\
+        \ location in the project. Returns Mention Rate, country baseline (matching\
+        \ unlocated prompts in the same country restricted to models that answered\
+        \ the location) and delta in percentage points, AI Visibility Score, average\
+        \ mention position, local leader (brand or active competitor on non_brand\
+        \ prompts only), models asked, and per-model breakdown. Supports flat and\
+        \ CSV output. Currently rolling out; accounts outside the rollout receive\
+        \ 403 ERR_INTEGRATION_UNAVAILABLE."
+      operationId: getLocationMetrics
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "Number of days to look back, today included. Required unless\
+          \ from is given, and from/to win when both are given: a request with neither\
+          \ range nor from, or a range that is not a plain positive number (even beside\
+          \ from/to), returns 422 ERR_INVALID_PARAM."
+        explode: true
+        in: query
+        name: range
+        required: false
+        schema:
+          type: integer
+        style: form
+      - description: "Start of the window, instead of range (to then defaults to the\
+          \ end of today). Required unless range is given."
+        explode: true
+        in: query
+        name: from
+        required: false
+        schema:
+          format: date-time
+          type: string
+        style: form
+      - description: End of the window. A date-only value such as 2026-09-01 covers
+          that whole day. Pass a full timestamp to end the window earlier.
+        explode: true
+        in: query
+        name: to
+        required: false
+        schema:
+          format: date-time
+          type: string
+        style: form
+      - description: "Filter by one AI model. It must be a model enabled for the API\
+          \ key's user: an unknown value, or a model the user has not enabled, returns\
+          \ 422 ERR_INVALID_PARAM with the valid values in the message. The legacy\
+          \ values google-ai-mode and google-ai-overview are also accepted, as ai_mode\
+          \ and ai_overview."
+        explode: true
+        in: query
+        name: model
+        required: false
+        schema:
+          enum:
+          - chatgpt
+          - perplexity
+          - ai_mode
+          - ai_overview
+          - gemini
+          - copilot
+          - amazon_rufus
+          - claude
+          - grok
+          - deepseek
+          - naver_ai
+          - baidu_ai
+          - meta_ai
+          - naver_ai_tab
+          - qwen
+          - doubao
+          - bing_ai_mode
+          - bing_ai_overview
+          type: string
+        style: form
+      - description: "One collection/tag ID or a comma-separated list of IDs. A query\
+          \ value is always a string on the wire, so it is typed as one: the previous\
+          \ integer-or-string union made generators emit a wrapper type they could\
+          \ not serialize."
+        example: "12,34"
+        explode: true
+        in: query
+        name: collection_id
+        required: false
+        schema:
+          pattern: "^\\d+(,\\d+)*$"
+          type: string
+        style: form
+      - description: "Tags (collections) to include at once, as a union: one ID or\
+          \ a comma-separated list, e.g. collection_ids=12,15 (collection_ids[]=12&collection_ids[]=15\
+          \ is also accepted). Combines with collection_id. An ID outside the project\
+          \ returns 422 ERR_INVALID_PARAM."
+        explode: false
+        in: query
+        name: collection_ids
+        required: false
+        schema:
+          items:
+            type: integer
+          type: array
+        style: form
+      - description: "One ISO country code or a comma-separated list (e.g. US,GB,DE)"
+        explode: true
+        in: query
+        name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
+        explode: true
+        in: query
+        name: language_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Filter by brand kind: brand (own brand/products), brand_other\
+          \ (competitors/other brands), non_brand (generic, no brand named). For fair\
+          \ 1:1 brand-vs-competitor comparisons (visibility, share of voice), use\
+          \ non_brand: brand-focused prompts skew results toward the brand they name.\
+          \ The in-app Overview page applies non_brand by default."
+        explode: true
+        in: query
+        name: brand_kind
+        required: false
+        schema:
+          enum:
+          - brand
+          - brand_other
+          - non_brand
+          type: string
+        style: form
+      - description: "Rectangular output for BI tools (Tableau, Excel, Sheets, ELT).\
+          \ Omit for the default nested JSON. 'flat' returns the same metadata plus\
+          \ 'columns' and 'rows'; 'csv' returns those rows as text/csv. Errors are\
+          \ always returned as JSON."
+        explode: true
+        in: query
+        name: output
+        required: false
+        schema:
+          enum:
+          - flat
+          - csv
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationMetricsResponse"
+          description: Per-location visibility metrics
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_REVOKED_API_KEY
+                  message: revoked_api_key
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Access forbidden
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Per-location visibility metrics
+      tags:
+      - Metrics
+      x-llms-description: "Per-location AI visibility metrics (Mention Rate, country\
+        \ baseline and delta_vs_country_pp, AI Visibility Score, avg position, non-brand\
+        \ local leader, models asked and per-model breakdown)."
+      x-mcp-tool: get_location_summary
   /dimensions/competitors:
     get:
       operationId: listCompetitors
@@ -2533,6 +2815,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -2703,6 +2996,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -2987,6 +3291,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -3865,6 +4180,442 @@ paths:
         \ focus (brand_kind) by hand, like editing its badges on the prompt page."
       x-mcp-tool: update_prompt_categorization
       x-write: true
+  /dimensions/locations:
+    get:
+      description: "Lists the saved tracking locations for a project, optionally narrowed\
+        \ by country_code, together with each location's tracked prompt count. Currently\
+        \ rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE."
+      operationId: listLocations
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "One ISO country code or a comma-separated list (e.g. US,GB,DE)"
+        explode: true
+        in: query
+        name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: "Rectangular output for BI tools (Tableau, Excel, Sheets, ELT).\
+          \ Omit for the default nested JSON. 'flat' returns the same metadata plus\
+          \ 'columns' and 'rows'; 'csv' returns those rows as text/csv. Errors are\
+          \ always returned as JSON."
+        explode: true
+        in: query
+        name: output
+        required: false
+        schema:
+          enum:
+          - flat
+          - csv
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationsListResponse"
+          description: Saved tracking locations
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_REVOKED_API_KEY
+                  message: revoked_api_key
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Access forbidden
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: List locations
+      tags:
+      - Locations
+      x-llms-description: List saved tracking locations for a project with their prompt
+        counts.
+      x-mcp-tool: list_locations
+  /locations/lookup:
+    get:
+      description: Searches for candidate cities matching a query string and returns
+        up to six normalized candidates in the canonical location format without saving
+        them. Pass an optional country_code to narrow matches to one supported country.
+        Currently rolling out; accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE.
+      operationId: findLocation
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: City name to search for (at least 2 characters)
+        explode: true
+        in: query
+        name: query
+        required: true
+        schema:
+          minLength: 2
+          type: string
+        style: form
+      - description: "Optional ISO 3166-1 alpha-2 country code to narrow candidates\
+          \ to one supported country (e.g. US, ES)"
+        explode: true
+        in: query
+        name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationLookupResponse"
+          description: Candidate locations
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_REVOKED_API_KEY
+                  message: revoked_api_key
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Access forbidden
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Look up candidate locations
+      tags:
+      - Locations
+      x-llms-description: Search candidate cities by name without saving them.
+      x-mcp-tool: find_location
+  /locations:
+    post:
+      description: "Saves a city as a tracking location in a project from either a\
+        \ city name query or explicit coordinates. kind is optional and only accepts\
+        \ city for now. When a query matches several ambiguous places, returns 422\
+        \ ERR_LOCATION_AMBIGUOUS with the candidates list in error.meta.candidates.\
+        \ Coordinates, kind and country_code are fixed after creation. Requires a\
+        \ read_write API key. Currently rolling out; accounts outside the rollout\
+        \ receive 403 ERR_INTEGRATION_UNAVAILABLE."
+      operationId: createLocation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationCreateRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationResponse"
+          description: Location saved
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INSUFFICIENT_SCOPE
+                  message: insufficient_scope_write_required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: API key lacks write permission
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Create a location
+      tags:
+      - Locations
+      x-llms-description: Save a city as a tracking location from an unambiguous city
+        query or from coordinates.
+      x-mcp-tool: create_location
+      x-write: true
+  /locations/{id}:
+    delete:
+      description: "Discards a saved tracking location from a project. When tracked\
+        \ prompts still belong to the location, returns 409 ERR_LOCATION_IN_USE with\
+        \ error.meta.prompts_count unless delete_prompts=true is passed to delete\
+        \ those prompts first. Requires a read_write API key. Currently rolling out;\
+        \ accounts outside the rollout receive 403 ERR_INTEGRATION_UNAVAILABLE."
+      operationId: deleteLocation
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: Saved location ID
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+        style: simple
+      - description: "When true, also deletes tracked prompts attached to this location\
+          \ before discarding it"
+        explode: true
+        in: query
+        name: delete_prompts
+        required: false
+        schema:
+          default: false
+          type: boolean
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationDeleteResponse"
+          description: Location deleted
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INSUFFICIENT_SCOPE
+                  message: insufficient_scope_write_required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: API key lacks write permission
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Location is still used by tracked prompts (ERR_LOCATION_IN_USE)
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Delete a location
+      tags:
+      - Locations
+      x-llms-description: Discard a saved tracking location (returns ERR_LOCATION_IN_USE
+        unless delete_prompts=true).
+      x-mcp-tool: delete_location
+      x-write: true
+    patch:
+      description: "Renames a saved tracking location. Only label can be changed;\
+        \ coordinates, kind and country_code remain fixed after creation. Requires\
+        \ a read_write API key. Currently rolling out; accounts outside the rollout\
+        \ receive 403 ERR_INTEGRATION_UNAVAILABLE."
+      operationId: updateLocation
+      parameters:
+      - description: Saved location ID
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+        style: simple
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationResponse"
+          description: Location renamed
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INSUFFICIENT_SCOPE
+                  message: insufficient_scope_write_required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: API key lacks write permission
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Rename a location
+      tags:
+      - Locations
+      x-llms-description: "Rename a saved tracking location (label only; coordinates,\
+        \ kind and country are fixed)."
+      x-mcp-tool: update_location
+      x-write: true
   /dimensions/collections:
     get:
       operationId: listCollections
@@ -4275,6 +5026,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -4602,6 +5364,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -4782,6 +5555,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -5023,6 +5807,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -5212,6 +6007,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -5409,6 +6215,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -5600,6 +6417,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -5804,6 +6632,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -5983,6 +6822,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -6239,6 +7089,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -6472,6 +7333,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -6790,6 +7662,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -7028,6 +7911,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -7203,6 +8097,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -7360,6 +8265,17 @@ paths:
           pattern: "^[a-f0-9]{64}$"
           type: string
         style: simple
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - explode: true
         in: query
         name: page
@@ -7553,6 +8469,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -7902,6 +8829,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -8302,6 +9240,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -8425,6 +9374,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -8586,6 +9546,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -8727,6 +9698,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -9471,6 +10453,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -9731,6 +10724,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -9975,6 +10979,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -10255,6 +11270,17 @@ paths:
         schema:
           type: string
         style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
+        required: false
+        schema:
+          type: string
+        style: form
       - description: "One ISO language code or a comma-separated list (e.g. en,es,de)"
         explode: true
         in: query
@@ -10474,6 +11500,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -10764,6 +11801,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -11102,6 +12150,17 @@ paths:
         explode: true
         in: query
         name: country_code
+        required: false
+        schema:
+          type: string
+        style: form
+      - description: Filter by one or more saved location IDs (comma-separated) or
+          "none" for prompts tracked for the whole country with no location. Omit
+          to include all prompts.
+        example: "812,none"
+        explode: true
+        in: query
+        name: location_id
         required: false
         schema:
           type: string
@@ -11917,9 +12976,13 @@ paths:
         \ live site confirms each error before it counts. first_results_at is null\
         \ until the first check finished, and first_check counts its progress; answers_waiting\
         \ and findings_verifying count the work still queued. Those three cover the\
-        \ whole project, whatever the window or model; model narrows every other count\
-        \ to one AI model. With enabled false (Fact Check is off for the project)\
-        \ every count is zero and accuracy null. Requires the Scale plan or above:\
+        \ fact sheet named by fact_sheet_id, or the checks against the website without\
+        \ it, whatever the window or model; model narrows every other count to one\
+        \ AI model. With enabled false (Fact Check is off for the project) every count\
+        \ is zero and accuracy null. fact_sheet_id reads one fact sheet (GET /fact_check/sheets)\
+        \ instead of the checks against the website: every count is that sheet's,\
+        \ fact_sheet names it, and facts_status, facts_refreshed_at and first_results_at,\
+        \ which describe the website, are null. Requires the Scale plan or above:\
         \ otherwise ERR_PLAN_REQUIRED. Not available on a white-label portal domain\
         \ (ERR_INTEGRATION_UNAVAILABLE)."
       operationId: getFactCheckSummary
@@ -11930,6 +12993,17 @@ paths:
         name: project_id
         required: true
         schema:
+          type: integer
+        style: form
+      - description: A fact sheet id from GET /fact_check/sheets. Reads that fact
+          sheet's results or facts instead of the checks against the brand's website.
+          An id the project does not have returns 404 ERR_NOT_FOUND.
+        explode: true
+        in: query
+        name: fact_sheet_id
+        required: false
+        schema:
+          minimum: 1
           type: integer
         style: form
       - description: "Number of days to look back, today included (alternative to\
@@ -12069,8 +13143,10 @@ paths:
         \ then the most repeated. fixed=true or false keeps only the findings marked\
         \ fixed or not; model keeps only the answers of one AI model, for answers\
         \ and share alike. A finding whose fact the brand's team turned off is left\
-        \ out. Empty, with enabled false, when Fact Check is off for the project.\
-        \ Requires the Scale plan or above."
+        \ out. fact_sheet_id lists one fact sheet's findings (GET /fact_check/sheets)\
+        \ instead of the checks against the website; a fact sheet's findings are always\
+        \ high severity. Empty, with enabled false, when Fact Check is off for the\
+        \ project. Requires the Scale plan or above."
       operationId: listFactCheckFindings
       parameters:
       - description: Project ID
@@ -12079,6 +13155,17 @@ paths:
         name: project_id
         required: true
         schema:
+          type: integer
+        style: form
+      - description: A fact sheet id from GET /fact_check/sheets. Reads that fact
+          sheet's results or facts instead of the checks against the brand's website.
+          An id the project does not have returns 404 ERR_NOT_FOUND.
+        explode: true
+        in: query
+        name: fact_sheet_id
+        required: false
+        schema:
+          minimum: 1
           type: integer
         style: form
       - description: "Number of days to look back, today included (alternative to\
@@ -12273,9 +13360,11 @@ paths:
         \ period over the window, and fix_impact, once the finding is marked fixed,\
         \ compares how often answers repeated it in the 30 days before the fix and\
         \ since (share null when no answer was checked in that span). series is empty\
-        \ and fix_impact null for a not_error finding. An id the project does not\
-        \ show, or any id while Fact Check is off, returns 404 ERR_NOT_FOUND. Requires\
-        \ the Scale plan or above."
+        \ and fix_impact null for a not_error finding. A fact sheet's finding is read\
+        \ with that sheet's results, and fact_sheet names the sheet (null for a finding\
+        \ of the checks against the website). An id the project does not show, or\
+        \ any id while Fact Check is off, returns 404 ERR_NOT_FOUND. Requires the\
+        \ Scale plan or above."
       operationId: getFactCheckFinding
       parameters:
       - description: The finding id from GET /fact_check/findings
@@ -12400,8 +13489,10 @@ paths:
         \ used until turned back on. Omit status for all three. facts_status says\
         \ whether the site is being read (building), was read (ready) or the last\
         \ read failed, and facts_refreshed_at when it was last read; at most max_facts\
-        \ facts are active. Empty, with enabled false, when Fact Check is off for\
-        \ the project. Requires the Scale plan or above."
+        \ facts are active. fact_sheet_id lists one fact sheet's facts instead (GET\
+        \ /fact_check/sheets), each with its period when it has one; facts_status\
+        \ and facts_refreshed_at are null then. Empty, with enabled false, when Fact\
+        \ Check is off for the project. Requires the Scale plan or above."
       operationId: listFactCheckFacts
       parameters:
       - description: Project ID
@@ -12410,6 +13501,17 @@ paths:
         name: project_id
         required: true
         schema:
+          type: integer
+        style: form
+      - description: A fact sheet id from GET /fact_check/sheets. Reads that fact
+          sheet's results or facts instead of the checks against the brand's website.
+          An id the project does not have returns 404 ERR_NOT_FOUND.
+        explode: true
+        in: query
+        name: fact_sheet_id
+        required: false
+        schema:
+          minimum: 1
           type: integer
         style: form
       - description: "active (in use), conflict (waiting for the team to pick a side)\
@@ -12497,6 +13599,136 @@ paths:
         \ read from the brand's website or set by its team, with their status (active,\
         \ conflict or off), topic and source (Scale plan or above)."
       x-mcp-tool: list_fact_check_facts
+      x-plan: fact_check_plan
+  /fact_check/sheets:
+    get:
+      description: "The project's fact sheets. A fact sheet holds the facts the brand's\
+        \ team set for one subject, such as its results for a period, a product launch,\
+        \ a policy or an event, and checks the answers to one collection's prompts\
+        \ against them instead of against the facts read from the website. status\
+        \ draft sheets check nothing yet; active sheets check answers from checks_from\
+        \ until checks_until, or until another sheet of the same collection replaces\
+        \ them; archived sheets keep their results. period is null when the facts\
+        \ are simply true now. Each row counts its accepted facts, the answers it\
+        \ checked to date and its confirmed errors. Active sheets come first, then\
+        \ drafts, then archived ones, the latest first. Pass an id as fact_sheet_id\
+        \ to GET /fact_check/summary, /fact_check/findings or /fact_check/facts for\
+        \ its results. Empty, with enabled false, when Fact Check is off for the project.\
+        \ Requires the Scale plan or above."
+      operationId: listFactCheckSheets
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "draft, active or archived. Omit for all three."
+        explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          enum:
+          - draft
+          - active
+          - archived
+          type: string
+        style: form
+      - explode: true
+        in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: per_page
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Rectangular output for BI tools (Tableau, Excel, Sheets, ELT).\
+          \ Omit for the default nested JSON. 'flat' returns the same metadata plus\
+          \ 'columns' and 'rows'; 'csv' returns those rows as text/csv. Errors are\
+          \ always returned as JSON."
+        explode: true
+        in: query
+        name: output
+        required: false
+        schema:
+          enum:
+          - flat
+          - csv
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactCheckSheetsResponse"
+          description: The project's fact sheets
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PLAN_REQUIRED
+                  message: Scale plan or above required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Endpoint requires a higher plan tier
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: List Fact Check fact sheets (Scale plan or above)
+      tags:
+      - Fact Check
+      x-llms-description: "The fact sheets of a project: facts its team set for one\
+        \ subject, such as results for a period, a product launch or a policy, each\
+        \ checking the answers to one collection's prompts, with status, dates, facts,\
+        \ answers checked and errors (Scale plan or above)."
+      x-mcp-tool: list_fact_check_sheets
       x-plan: fact_check_plan
   /search_console/properties:
     get:
@@ -20413,6 +21645,18 @@ components:
         format: date
         type: string
       style: form
+    FactCheckSheetId:
+      description: A fact sheet id from GET /fact_check/sheets. Reads that fact sheet's
+        results or facts instead of the checks against the brand's website. An id
+        the project does not have returns 404 ERR_NOT_FOUND.
+      explode: true
+      in: query
+      name: fact_sheet_id
+      required: false
+      schema:
+        minimum: 1
+        type: integer
+      style: form
     BingSort:
       description: "Sort key. impressions, clicks and ctr sort descending, the two\
         \ positions ascending; rows without a value sort last."
@@ -20665,6 +21909,18 @@ components:
       explode: true
       in: query
       name: country_code
+      required: false
+      schema:
+        type: string
+      style: form
+    LocationId:
+      description: Filter by one or more saved location IDs (comma-separated) or "none"
+        for prompts tracked for the whole country with no location. Omit to include
+        all prompts.
+      example: "812,none"
+      explode: true
+      in: query
+      name: location_id
       required: false
       schema:
         type: string
@@ -21891,6 +23147,7 @@ components:
           - domains
           - domains
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 1
           prompt_type: prompt_type
@@ -21982,6 +23239,7 @@ components:
           - domains
           - domains
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 1
           prompt_type: prompt_type
@@ -22066,20 +23324,36 @@ components:
         app_url: https://openapi-generator.tech
         country_code: country_code
         language_code: language_code
+        location:
+          id: 1
+          label: label
+          kind: city
+          latitude: 1.4894159098541704
+          longitude: 6.84685269835264
+          radius_m: 7
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+        location_id: 1
+        location_label: location_label
+        location_kind: location_kind
         prompt_type: prompt_type
         brand_kind: brand_kind
         tags:
-        - id: 1
+        - id: 4
           name: name
-        - id: 1
+        - id: 4
           name: name
-        sentiment_responses: 1
-        sentiment_very_positive: 6.84685269835264
-        sentiment_positive: 7.457744773683766
-        sentiment_neutral: 1.1730742509559433
-        sentiment_negative: 4.965218492984954
-        sentiment_very_negative: 5.025004791520295
-        net_sentiment: 9.965781217890562
+        sentiment_responses: 5
+        sentiment_very_positive: 9.965781217890562
+        sentiment_positive: 9.369310271410669
+        sentiment_neutral: 6.683562403749608
+        sentiment_negative: 8.762042012749001
+        sentiment_very_negative: 9.018348186070783
+        net_sentiment: 6.438423552598547
       properties:
         prompt_id:
           type: integer
@@ -22117,6 +23391,21 @@ components:
           type: string
         language_code:
           description: "Language of the prompt, as in /dimensions/prompts"
+          nullable: true
+          type: string
+        location:
+          $ref: "#/components/schemas/TrackingLocation"
+        location_id:
+          description: "Saved tracking location ID, or null for country-level prompts"
+          nullable: true
+          type: integer
+        location_label:
+          description: "Saved tracking location label, or null for country-level prompts"
+          nullable: true
+          type: string
+        location_kind:
+          description: "Saved tracking location kind (city, neighborhood or point),\
+            \ or null for country-level prompts"
           nullable: true
           type: string
         prompt_type:
@@ -22190,6 +23479,7 @@ components:
           - domains
           - domains
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 1
           prompt_type: prompt_type
@@ -22220,20 +23510,36 @@ components:
           app_url: https://openapi-generator.tech
           country_code: country_code
           language_code: language_code
+          location:
+            id: 1
+            label: label
+            kind: city
+            latitude: 1.4894159098541704
+            longitude: 6.84685269835264
+            radius_m: 7
+            country_code: country_code
+            region: region
+            city: city
+            district: district
+            postal_code: postal_code
+            timezone: timezone
+          location_id: 1
+          location_label: location_label
+          location_kind: location_kind
           prompt_type: prompt_type
           brand_kind: brand_kind
           tags:
-          - id: 1
+          - id: 4
             name: name
-          - id: 1
+          - id: 4
             name: name
-          sentiment_responses: 1
-          sentiment_very_positive: 6.84685269835264
-          sentiment_positive: 7.457744773683766
-          sentiment_neutral: 1.1730742509559433
-          sentiment_negative: 4.965218492984954
-          sentiment_very_negative: 5.025004791520295
-          net_sentiment: 9.965781217890562
+          sentiment_responses: 5
+          sentiment_very_positive: 9.965781217890562
+          sentiment_positive: 9.369310271410669
+          sentiment_neutral: 6.683562403749608
+          sentiment_negative: 8.762042012749001
+          sentiment_very_negative: 9.018348186070783
+          net_sentiment: 6.438423552598547
         - prompt_id: 5
           prompt_text: prompt_text
           model: model
@@ -22248,20 +23554,36 @@ components:
           app_url: https://openapi-generator.tech
           country_code: country_code
           language_code: language_code
+          location:
+            id: 1
+            label: label
+            kind: city
+            latitude: 1.4894159098541704
+            longitude: 6.84685269835264
+            radius_m: 7
+            country_code: country_code
+            region: region
+            city: city
+            district: district
+            postal_code: postal_code
+            timezone: timezone
+          location_id: 1
+          location_label: location_label
+          location_kind: location_kind
           prompt_type: prompt_type
           brand_kind: brand_kind
           tags:
-          - id: 1
+          - id: 4
             name: name
-          - id: 1
+          - id: 4
             name: name
-          sentiment_responses: 1
-          sentiment_very_positive: 6.84685269835264
-          sentiment_positive: 7.457744773683766
-          sentiment_neutral: 1.1730742509559433
-          sentiment_negative: 4.965218492984954
-          sentiment_very_negative: 5.025004791520295
-          net_sentiment: 9.965781217890562
+          sentiment_responses: 5
+          sentiment_very_positive: 9.965781217890562
+          sentiment_positive: 9.369310271410669
+          sentiment_neutral: 6.683562403749608
+          sentiment_negative: 8.762042012749001
+          sentiment_very_negative: 9.018348186070783
+          net_sentiment: 6.438423552598547
         plan_required_fields:
         - plan_required_fields
         - plan_required_fields
@@ -22325,6 +23647,7 @@ components:
           - domains
           - domains
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 1
           prompt_type: prompt_type
@@ -22495,6 +23818,7 @@ components:
           - domains
           - domains
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 1
           prompt_type: prompt_type
@@ -22544,6 +23868,322 @@ components:
         request_id:
           type: string
       type: object
+    LocationMetricsKpiHighlight:
+      example:
+        id: 5
+        label: label
+        mention_rate: 5.637376656633329
+      nullable: true
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        mention_rate:
+          type: number
+      type: object
+    LocationMetricsKpis:
+      example:
+        locations_tracked: 6
+        country_baseline: 1.4658129805029452
+        strongest:
+          id: 5
+          label: label
+          mention_rate: 5.637376656633329
+        weakest:
+          id: 5
+          label: label
+          mention_rate: 5.637376656633329
+        leading_count: 2
+        leading_total: 7
+      properties:
+        locations_tracked:
+          type: integer
+        country_baseline:
+          nullable: true
+          type: number
+        strongest:
+          $ref: "#/components/schemas/LocationMetricsKpiHighlight"
+        weakest:
+          $ref: "#/components/schemas/LocationMetricsKpiHighlight"
+        leading_count:
+          type: integer
+        leading_total:
+          type: integer
+      type: object
+    LocationMetricsLeader:
+      example:
+        name: name
+        mention_rate: 4.965218492984954
+        is_brand: true
+      nullable: true
+      properties:
+        name:
+          type: string
+        mention_rate:
+          type: number
+        is_brand:
+          type: boolean
+      type: object
+    LocationMetricsByModel:
+      example:
+        model: model
+        supported: true
+        answers: 9
+        mentions: 9
+        mention_rate: 6.683562403749608
+      properties:
+        model:
+          type: string
+        supported:
+          type: boolean
+        answers:
+          type: integer
+        mentions:
+          type: integer
+        mention_rate:
+          nullable: true
+          type: number
+      type: object
+    LocationMetricsLocation:
+      example:
+        id: 9
+        label: label
+        kind: city
+        country_code: country_code
+        latitude: 3.616076749251911
+        longitude: 2.027123023002322
+        radius_m: 4
+        place_line: place_line
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        kind:
+          enum:
+          - city
+          - neighborhood
+          - point
+          type: string
+        country_code:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        radius_m:
+          type: integer
+        place_line:
+          nullable: true
+          type: string
+      type: object
+    LocationMetricsItem:
+      example:
+        location:
+          id: 9
+          label: label
+          kind: city
+          country_code: country_code
+          latitude: 3.616076749251911
+          longitude: 2.027123023002322
+          radius_m: 4
+          place_line: place_line
+        answers: 7
+        mentions: 1
+        mention_rate: 1.0246457001441578
+        country_baseline_mention_rate: 1.4894159098541704
+        delta_vs_country_pp: 6.84685269835264
+        ai_visibility_score: 7.457744773683766
+        avg_position: 1.1730742509559433
+        leader:
+          name: name
+          mention_rate: 4.965218492984954
+          is_brand: true
+        models_asked:
+        - models_asked
+        - models_asked
+        models_enabled_count: 5
+        by_model:
+        - model: model
+          supported: true
+          answers: 9
+          mentions: 9
+          mention_rate: 6.683562403749608
+        - model: model
+          supported: true
+          answers: 9
+          mentions: 9
+          mention_rate: 6.683562403749608
+      properties:
+        location:
+          $ref: "#/components/schemas/LocationMetricsLocation"
+        answers:
+          type: integer
+        mentions:
+          type: integer
+        mention_rate:
+          nullable: true
+          type: number
+        country_baseline_mention_rate:
+          nullable: true
+          type: number
+        delta_vs_country_pp:
+          nullable: true
+          type: number
+        ai_visibility_score:
+          nullable: true
+          type: number
+        avg_position:
+          nullable: true
+          type: number
+        leader:
+          $ref: "#/components/schemas/LocationMetricsLeader"
+        models_asked:
+          items:
+            type: string
+          type: array
+        models_enabled_count:
+          type: integer
+        by_model:
+          items:
+            $ref: "#/components/schemas/LocationMetricsByModel"
+          type: array
+      type: object
+    LocationMetricsResponse:
+      example:
+        project_id: 0
+        from: 2000-01-23T04:56:07.000+00:00
+        to: 2000-01-23T04:56:07.000+00:00
+        filters:
+          metrics:
+          - metrics
+          - metrics
+          granularity: granularity
+          model: model
+          collection_id: collection_id
+          collection_ids:
+          - 6
+          - 6
+          domains:
+          - domains
+          - domains
+          country_code: country_code
+          location_id: location_id
+          language_code: language_code
+          prompt: 1
+          prompt_type: prompt_type
+          brand_kind: brand_kind
+          competitors:
+          - 5
+          - 5
+          include_project: true
+          query: query
+        kpis:
+          locations_tracked: 6
+          country_baseline: 1.4658129805029452
+          strongest:
+            id: 5
+            label: label
+            mention_rate: 5.637376656633329
+          weakest:
+            id: 5
+            label: label
+            mention_rate: 5.637376656633329
+          leading_count: 2
+          leading_total: 7
+        data:
+        - location:
+            id: 9
+            label: label
+            kind: city
+            country_code: country_code
+            latitude: 3.616076749251911
+            longitude: 2.027123023002322
+            radius_m: 4
+            place_line: place_line
+          answers: 7
+          mentions: 1
+          mention_rate: 1.0246457001441578
+          country_baseline_mention_rate: 1.4894159098541704
+          delta_vs_country_pp: 6.84685269835264
+          ai_visibility_score: 7.457744773683766
+          avg_position: 1.1730742509559433
+          leader:
+            name: name
+            mention_rate: 4.965218492984954
+            is_brand: true
+          models_asked:
+          - models_asked
+          - models_asked
+          models_enabled_count: 5
+          by_model:
+          - model: model
+            supported: true
+            answers: 9
+            mentions: 9
+            mention_rate: 6.683562403749608
+          - model: model
+            supported: true
+            answers: 9
+            mentions: 9
+            mention_rate: 6.683562403749608
+        - location:
+            id: 9
+            label: label
+            kind: city
+            country_code: country_code
+            latitude: 3.616076749251911
+            longitude: 2.027123023002322
+            radius_m: 4
+            place_line: place_line
+          answers: 7
+          mentions: 1
+          mention_rate: 1.0246457001441578
+          country_baseline_mention_rate: 1.4894159098541704
+          delta_vs_country_pp: 6.84685269835264
+          ai_visibility_score: 7.457744773683766
+          avg_position: 1.1730742509559433
+          leader:
+            name: name
+            mention_rate: 4.965218492984954
+            is_brand: true
+          models_asked:
+          - models_asked
+          - models_asked
+          models_enabled_count: 5
+          by_model:
+          - model: model
+            supported: true
+            answers: 9
+            mentions: 9
+            mention_rate: 6.683562403749608
+          - model: model
+            supported: true
+            answers: 9
+            mentions: 9
+            mention_rate: 6.683562403749608
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        from:
+          format: date-time
+          type: string
+        to:
+          format: date-time
+          type: string
+        filters:
+          $ref: "#/components/schemas/MetricsFiltersEcho"
+        kpis:
+          $ref: "#/components/schemas/LocationMetricsKpis"
+        data:
+          items:
+            $ref: "#/components/schemas/LocationMetricsItem"
+          type: array
+        request_id:
+          type: string
+      type: object
     MetricsFiltersEcho:
       description: "The filters the response was computed with, as the server resolved\
         \ them. Each endpoint echoes only the keys it reads; a filter that was not\
@@ -22562,6 +24202,7 @@ components:
         - domains
         - domains
         country_code: country_code
+        location_id: location_id
         language_code: language_code
         prompt: 1
         prompt_type: prompt_type
@@ -22603,6 +24244,11 @@ components:
           type: array
         country_code:
           description: Comma-separated country codes
+          nullable: true
+          type: string
+        location_id:
+          description: "The location_id parameter as sent (one id, none, or a comma-separated\
+            \ list)"
           nullable: true
           type: string
         language_code:
@@ -22647,6 +24293,7 @@ components:
           to: 2000-01-23T04:56:07.000+00:00
           granularity: granularity
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           collection_id: collection_id
           prompt_type: prompt_type
@@ -22835,6 +24482,7 @@ components:
         to: 2000-01-23T04:56:07.000+00:00
         granularity: granularity
         country_code: country_code
+        location_id: location_id
         language_code: language_code
         collection_id: collection_id
         prompt_type: prompt_type
@@ -22854,6 +24502,9 @@ components:
           type: string
         country_code:
           description: Comma-separated country codes
+          type: string
+        location_id:
+          description: Comma-separated location ids or none
           type: string
         language_code:
           description: Comma-separated language codes
@@ -23208,6 +24859,7 @@ components:
         filters:
           model: model
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           collection_id: collection_id
           prompt_type: prompt_type
@@ -23344,6 +24996,7 @@ components:
         to: 2000-01-23T04:56:07.000+00:00
         granularity: day
         country_code: country_code
+        location_id: location_id
         language_code: language_code
         collection_id: collection_id
         prompt_type: prompt_type
@@ -23369,6 +25022,9 @@ components:
           type: string
         country_code:
           description: Comma-separated country codes
+          type: string
+        location_id:
+          description: Comma-separated location ids or none
           type: string
         language_code:
           description: Comma-separated language codes
@@ -23430,6 +25086,7 @@ components:
           to: 2000-01-23T04:56:07.000+00:00
           granularity: day
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           collection_id: collection_id
           prompt_type: prompt_type
@@ -23611,6 +25268,7 @@ components:
           to: 2000-01-23T04:56:07.000+00:00
           granularity: day
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           collection_id: collection_id
           prompt_type: prompt_type
@@ -23895,6 +25553,7 @@ components:
         prompt: 2
         brand_kind: brand_kind
         country_code: country_code
+        location_id: location_id
         language_code: language_code
         from: from
         to: to
@@ -23925,6 +25584,8 @@ components:
         brand_kind:
           type: string
         country_code:
+          type: string
+        location_id:
           type: string
         language_code:
           type: string
@@ -24423,6 +26084,7 @@ components:
           prompt: 2
           brand_kind: brand_kind
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           from: from
           to: to
@@ -24617,6 +26279,7 @@ components:
           prompt: 2
           brand_kind: brand_kind
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           from: from
           to: to
@@ -25285,6 +26948,19 @@ components:
         locale:
           country_code: country_code
           language_code: language_code
+          location:
+            id: 1
+            label: label
+            kind: city
+            latitude: 1.4894159098541704
+            longitude: 6.84685269835264
+            radius_m: 7
+            country_code: country_code
+            region: region
+            city: city
+            district: district
+            postal_code: postal_code
+            timezone: timezone
         plan_required_fields:
         - plan_required_fields
         - plan_required_fields
@@ -26229,6 +27905,10 @@ components:
         - prompts
         country_code: country_code
         language_code: language_code
+        location_ids:
+        - 6
+        - 6
+        include_country: true
       properties:
         project_id:
           type: integer
@@ -26246,6 +27926,20 @@ components:
           type: string
         language_code:
           type: string
+        location_ids:
+          description: Optional saved tracking location IDs (same country_code as
+            the request) to create prompts for. Each prompt text is created once per
+            target. Currently rolling out; accounts outside the rollout receive 403
+            ERR_INTEGRATION_UNAVAILABLE.
+          items:
+            type: integer
+          type: array
+        include_country:
+          default: true
+          description: "When location_ids is given, whether to also create the country-level\
+            \ prompt without a location (defaults to true). Set false to create prompts\
+            \ only for the selected location_ids."
+          type: boolean
       required:
       - country_code
       - language_code
@@ -26266,9 +27960,11 @@ components:
         data:
         - id: 2
           raw_input: raw_input
+          location_id: 7
           status: created
         - id: 2
           raw_input: raw_input
+          location_id: 7
           status: created
         request_id: request_id
       properties:
@@ -26281,6 +27977,7 @@ components:
         total_after:
           type: integer
         prompts_available:
+          nullable: true
           type: integer
         tracked:
           description: "Whether scheduled runs include the project the prompts were\
@@ -31973,24 +33670,42 @@ components:
         id: 5
         prompt_id: 2
         prompt_text: prompt_text
+        location_id: 7
+        location_label: location_label
+        location_kind: location_kind
         model: chatgpt
         executed_at: 2000-01-23T04:56:07.000+00:00
-        duration_ms: 7.061401241503109
+        duration_ms: 9.301444243932576
         no_result: true
         no_result_reason: declined
-        mentions_count: 9
-        citations_count: 3
+        mentions_count: 3
+        citations_count: 2
         app_url: https://openapi-generator.tech
         response: response
         response_truncated: true
         snippet: snippet
-        match_count: 2
+        match_count: 4
       properties:
         id:
           type: integer
         prompt_id:
           type: integer
         prompt_text:
+          type: string
+        location_id:
+          description: "Saved tracking location ID of this answer's prompt, or null\
+            \ for country-level prompts"
+          nullable: true
+          type: integer
+        location_label:
+          description: "Saved tracking location label of this answer's prompt, or\
+            \ null for country-level prompts"
+          nullable: true
+          type: string
+        location_kind:
+          description: "Saved tracking location kind (city, neighborhood or point),\
+            \ or null for country-level prompts"
+          nullable: true
           type: string
         model:
           enum:
@@ -32091,33 +33806,39 @@ components:
         - id: 5
           prompt_id: 2
           prompt_text: prompt_text
+          location_id: 7
+          location_label: location_label
+          location_kind: location_kind
           model: chatgpt
           executed_at: 2000-01-23T04:56:07.000+00:00
-          duration_ms: 7.061401241503109
+          duration_ms: 9.301444243932576
           no_result: true
           no_result_reason: declined
-          mentions_count: 9
-          citations_count: 3
+          mentions_count: 3
+          citations_count: 2
           app_url: https://openapi-generator.tech
           response: response
           response_truncated: true
           snippet: snippet
-          match_count: 2
+          match_count: 4
         - id: 5
           prompt_id: 2
           prompt_text: prompt_text
+          location_id: 7
+          location_label: location_label
+          location_kind: location_kind
           model: chatgpt
           executed_at: 2000-01-23T04:56:07.000+00:00
-          duration_ms: 7.061401241503109
+          duration_ms: 9.301444243932576
           no_result: true
           no_result_reason: declined
-          mentions_count: 9
-          citations_count: 3
+          mentions_count: 3
+          citations_count: 2
           app_url: https://openapi-generator.tech
           response: response
           response_truncated: true
           snippet: snippet
-          match_count: 2
+          match_count: 4
     SentimentCategory:
       example:
         metric: metric
@@ -32913,7 +34634,7 @@ components:
           last_seen_at: 2000-01-23T04:56:07.000+00:00
     TagRef:
       example:
-        id: 1
+        id: 4
         name: name
       properties:
         id:
@@ -33130,12 +34851,28 @@ components:
         - 7
         - 7
         tags:
-        - id: 1
+        - id: 4
           name: name
-        - id: 1
+        - id: 4
           name: name
         country_code: country_code
         language_code: language_code
+        location:
+          id: 1
+          label: label
+          kind: city
+          latitude: 1.4894159098541704
+          longitude: 6.84685269835264
+          radius_m: 7
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+        location_id: 9
+        location_label: location_label
+        location_kind: location_kind
         prompt_type: prompt_type
         brand_kind: brand_kind
         last_executed_at: 2000-01-23T04:56:07.000+00:00
@@ -33166,6 +34903,21 @@ components:
         language_code:
           nullable: true
           type: string
+        location:
+          $ref: "#/components/schemas/TrackingLocation"
+        location_id:
+          description: "Saved tracking location ID, or null for country-level prompts"
+          nullable: true
+          type: integer
+        location_label:
+          description: "Saved tracking location label, or null for country-level prompts"
+          nullable: true
+          type: string
+        location_kind:
+          description: "Saved tracking location kind (city, neighborhood or point),\
+            \ or null for country-level prompts"
+          nullable: true
+          type: string
         prompt_type:
           description: "Search intent: informational, navigational, commercial or\
             \ transactional. Null until the prompt is classified"
@@ -33183,13 +34935,13 @@ components:
           type: string
         tracked:
           description: "Whether scheduled runs include this prompt. False when its\
-            \ project is paused or beyond the plan's project limit, or when the prompt\
+            \ project is paused or beyond the plan's project limit, when the prompt\
             \ is beyond the plan's prompt limit (the oldest prompts up to the limit\
-            \ run)"
+            \ run), or while a located prompt is waiting for location tracking rollout"
           type: boolean
         untracked_reason:
-          description: "Why tracked is false: pitch_project, paused, project_limit\
-            \ or prompt_limit. Null when tracked"
+          description: "Why tracked is false: pitch_project, paused, project_limit,\
+            \ prompt_limit or location_pending. Null when tracked"
           nullable: true
           type: string
         app_url:
@@ -33237,12 +34989,28 @@ components:
           - 7
           - 7
           tags:
-          - id: 1
+          - id: 4
             name: name
-          - id: 1
+          - id: 4
             name: name
           country_code: country_code
           language_code: language_code
+          location:
+            id: 1
+            label: label
+            kind: city
+            latitude: 1.4894159098541704
+            longitude: 6.84685269835264
+            radius_m: 7
+            country_code: country_code
+            region: region
+            city: city
+            district: district
+            postal_code: postal_code
+            timezone: timezone
+          location_id: 9
+          location_label: location_label
+          location_kind: location_kind
           prompt_type: prompt_type
           brand_kind: brand_kind
           last_executed_at: 2000-01-23T04:56:07.000+00:00
@@ -33256,12 +35024,28 @@ components:
           - 7
           - 7
           tags:
-          - id: 1
+          - id: 4
             name: name
-          - id: 1
+          - id: 4
             name: name
           country_code: country_code
           language_code: language_code
+          location:
+            id: 1
+            label: label
+            kind: city
+            latitude: 1.4894159098541704
+            longitude: 6.84685269835264
+            radius_m: 7
+            country_code: country_code
+            region: region
+            city: city
+            district: district
+            postal_code: postal_code
+            timezone: timezone
+          location_id: 9
+          location_label: location_label
+          location_kind: location_kind
           prompt_type: prompt_type
           brand_kind: brand_kind
           last_executed_at: 2000-01-23T04:56:07.000+00:00
@@ -33408,9 +35192,9 @@ components:
       example:
         project_id: 0
         collections:
-        - id: 1
+        - id: 4
           name: name
-        - id: 1
+        - id: 4
           name: name
         request_id: request_id
       properties:
@@ -34123,9 +35907,9 @@ components:
         project_id: 0
         prompts_targeted: 6
         tags_attached:
-        - id: 1
+        - id: 4
           name: name
-        - id: 1
+        - id: 4
           name: name
         new_links_created: 1
         skipped_already_linked: 5
@@ -36256,30 +38040,35 @@ components:
         - prompt: prompt
           country_code: country_code
           language_code: language_code
+          location_id: 6
           tags:
           - tags
           - tags
         - prompt: prompt
           country_code: country_code
           language_code: language_code
+          location_id: 6
           tags:
           - tags
           - tags
         - prompt: prompt
           country_code: country_code
           language_code: language_code
+          location_id: 6
           tags:
           - tags
           - tags
         - prompt: prompt
           country_code: country_code
           language_code: language_code
+          location_id: 6
           tags:
           - tags
           - tags
         - prompt: prompt
           country_code: country_code
           language_code: language_code
+          location_id: 6
           tags:
           - tags
           - tags
@@ -36494,9 +38283,9 @@ components:
         project_id: 0
         prompts_targeted: 6
         tags_detached:
-        - id: 1
+        - id: 4
           name: name
-        - id: 1
+        - id: 4
           name: name
         links_removed: 1
         skipped_not_linked: 5
@@ -37721,6 +39510,7 @@ components:
         model: model
         collection_id: collection_id
         country_code: country_code
+        location_id: location_id
         language_code: language_code
         prompt: 6
         brand_kind: brand_kind
@@ -37732,6 +39522,8 @@ components:
         collection_id:
           type: string
         country_code:
+          type: string
+        location_id:
           type: string
         language_code:
           type: string
@@ -37751,6 +39543,7 @@ components:
           model: model
           collection_id: collection_id
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 6
           brand_kind: brand_kind
@@ -37971,6 +39764,7 @@ components:
           model: model
           collection_id: collection_id
           country_code: country_code
+          location_id: location_id
           language_code: language_code
           prompt: 6
           brand_kind: brand_kind
@@ -38406,10 +40200,409 @@ components:
       - request_id
       - url_list_id
       type: object
+    TrackingLocation:
+      description: "Canonical tracking location saved on a project (city, neighborhood\
+        \ or exact point). Coordinates, kind and country_code are fixed after creation.\
+        \ Null when a prompt is country-level."
+      example:
+        id: 1
+        label: label
+        kind: city
+        latitude: 1.4894159098541704
+        longitude: 6.84685269835264
+        radius_m: 7
+        country_code: country_code
+        region: region
+        city: city
+        district: district
+        postal_code: postal_code
+        timezone: timezone
+      nullable: true
+      properties:
+        id:
+          type: integer
+        label:
+          description: Display label unique within the project
+          type: string
+        kind:
+          description: "Location precision: city (~10 km), neighborhood (~1.5 km)\
+            \ or point (~300 m)"
+          enum:
+          - city
+          - neighborhood
+          - point
+          type: string
+        latitude:
+          description: "Latitude in decimal degrees (-90 to 90), rounded to 6 decimal\
+            \ places"
+          type: number
+        longitude:
+          description: "Longitude in decimal degrees (-180 to 180), rounded to 6 decimal\
+            \ places"
+          type: number
+        radius_m:
+          description: "Radius in meters implied by kind (10000 for city, 1500 for\
+            \ neighborhood, 300 for point)"
+          type: integer
+        country_code:
+          description: ISO 3166-1 alpha-2 country code
+          type: string
+        region:
+          description: "State, province or region name"
+          nullable: true
+          type: string
+        city:
+          description: City name
+          nullable: true
+          type: string
+        district:
+          description: District or neighborhood name
+          nullable: true
+          type: string
+        postal_code:
+          description: Postal code
+          nullable: true
+          type: string
+        timezone:
+          description: IANA timezone identifier (e.g. Europe/Madrid)
+          nullable: true
+          type: string
+      required:
+      - city
+      - country_code
+      - district
+      - id
+      - kind
+      - label
+      - latitude
+      - longitude
+      - postal_code
+      - radius_m
+      - region
+      - timezone
+      type: object
+    TrackingLocationListItem:
+      allOf:
+      - $ref: "#/components/schemas/TrackingLocation"
+      - properties:
+          prompts_count:
+            description: Active prompts attached to this location
+            type: integer
+        required:
+        - prompts_count
+        type: object
+      example:
+        id: 6
+        label: label
+        kind: city
+        latitude: 1.4658129805029452
+        longitude: 5.962133916683182
+        radius_m: 5
+        country_code: country_code
+        region: region
+        city: city
+        district: district
+        postal_code: postal_code
+        timezone: timezone
+        prompts_count: 2
+    TrackingLocationCandidate:
+      description: Unsaved candidate location returned by GET /locations/lookup or
+        ERR_LOCATION_AMBIGUOUS
+      example:
+        label: label
+        kind: city
+        latitude: 6.027456183070403
+        longitude: 1.4658129805029452
+        radius_m: 5
+        country_code: country_code
+        region: region
+        city: city
+        district: district
+        postal_code: postal_code
+        timezone: timezone
+      properties:
+        label:
+          type: string
+        kind:
+          enum:
+          - city
+          - neighborhood
+          - point
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        radius_m:
+          type: integer
+        country_code:
+          type: string
+        region:
+          nullable: true
+          type: string
+        city:
+          nullable: true
+          type: string
+        district:
+          nullable: true
+          type: string
+        postal_code:
+          nullable: true
+          type: string
+        timezone:
+          nullable: true
+          type: string
+      required:
+      - city
+      - country_code
+      - district
+      - kind
+      - label
+      - latitude
+      - longitude
+      - postal_code
+      - radius_m
+      - region
+      - timezone
+      type: object
+    LocationsListResponse:
+      example:
+        project_id: 0
+        locations:
+        - id: 6
+          label: label
+          kind: city
+          latitude: 1.4658129805029452
+          longitude: 5.962133916683182
+          radius_m: 5
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+          prompts_count: 2
+        - id: 6
+          label: label
+          kind: city
+          latitude: 1.4658129805029452
+          longitude: 5.962133916683182
+          radius_m: 5
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+          prompts_count: 2
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        locations:
+          items:
+            $ref: "#/components/schemas/TrackingLocationListItem"
+          type: array
+        request_id:
+          type: string
+      required:
+      - locations
+      - project_id
+      - request_id
+      type: object
+    LocationLookupResponse:
+      example:
+        project_id: 0
+        query: query
+        candidates:
+        - label: label
+          kind: city
+          latitude: 6.027456183070403
+          longitude: 1.4658129805029452
+          radius_m: 5
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+        - label: label
+          kind: city
+          latitude: 6.027456183070403
+          longitude: 1.4658129805029452
+          radius_m: 5
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        query:
+          type: string
+        candidates:
+          items:
+            $ref: "#/components/schemas/TrackingLocationCandidate"
+          type: array
+        request_id:
+          type: string
+      required:
+      - candidates
+      - project_id
+      - query
+      - request_id
+      type: object
+    LocationCreateRequest:
+      description: "Save a city as a tracking location, either from a city name query\
+        \ or from explicit coordinates."
+      example:
+        project_id: 0
+        query: query
+        label: label
+        kind: city
+        latitude: 18.494211295267263
+        longitude: -127.23073270189397
+        country_code: country_code
+        region: region
+        city: city
+        district: district
+        postal_code: postal_code
+        timezone: timezone
+      properties:
+        project_id:
+          type: integer
+        query:
+          description: City name to resolve when an unambiguous match exists (alternative
+            to latitude and longitude)
+          type: string
+        label:
+          description: Display label unique within the project (required when creating
+            from coordinates; optional override when creating from query)
+          maxLength: 80
+          type: string
+        kind:
+          description: Location precision. Only city (~10 km) can be created; defaults
+            to city
+          enum:
+          - city
+          type: string
+        latitude:
+          description: Latitude in decimal degrees (-90 to 90). Required when query
+            is omitted
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          description: Longitude in decimal degrees (-180 to 180). Required when query
+            is omitted
+          maximum: 180
+          minimum: -180
+          type: number
+        country_code:
+          description: ISO 3166-1 alpha-2 country code (defaults to the project country
+            when creating from coordinates; narrows matches when creating from query)
+          type: string
+        region:
+          description: "Optional state, province or region name"
+          type: string
+        city:
+          description: Optional city name
+          type: string
+        district:
+          description: Optional district or neighborhood name (not stored for a city)
+          type: string
+        postal_code:
+          description: Optional postal code (not stored for a city)
+          type: string
+        timezone:
+          description: Optional IANA timezone identifier (e.g. America/New_York)
+          type: string
+      required:
+      - project_id
+      type: object
+    LocationUpdateRequest:
+      example:
+        project_id: 0
+        label: label
+      properties:
+        project_id:
+          type: integer
+        label:
+          description: New display label unique within the project (only label can
+            be updated)
+          maxLength: 80
+          type: string
+      required:
+      - label
+      - project_id
+      type: object
+    LocationResponse:
+      example:
+        project_id: 0
+        location:
+          id: 1
+          label: label
+          kind: city
+          latitude: 1.4894159098541704
+          longitude: 6.84685269835264
+          radius_m: 7
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        location:
+          $ref: "#/components/schemas/TrackingLocation"
+        request_id:
+          type: string
+      required:
+      - location
+      - project_id
+      - request_id
+      type: object
+    LocationDeleteResponse:
+      example:
+        project_id: 0
+        deleted: true
+        id: 6
+        label: label
+        deleted_prompts_count: 1
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        deleted:
+          type: boolean
+        id:
+          type: integer
+        label:
+          type: string
+        deleted_prompts_count:
+          description: Number of prompts deleted alongside the location (0 unless
+            delete_prompts=true)
+          type: integer
+        request_id:
+          type: string
+      required:
+      - deleted
+      - deleted_prompts_count
+      - id
+      - label
+      - project_id
+      - request_id
+      type: object
     FactCheckSeriesPoint:
       example:
         date: 2000-01-23
-        value: 1.2315135367772556
+        value: 1.0246457001441578
       properties:
         date:
           description: First day of the tracking period
@@ -38428,6 +40621,7 @@ components:
         statement: statement
         topic: pricing
         status: status
+        period: period
         origin: site
         team: true
         source_url: source_url
@@ -38454,6 +40648,12 @@ components:
           description: "active (in use), conflict (waiting for the team to pick a\
             \ side), off (turned off by the team); a finding's fact may also be superseded\
             \ or rejected"
+          type: string
+        period:
+          description: "The period a fact sheet's figure covers, such as 9M 2026 or\
+            \ FY 2025; null for a fact that is simply true now and for every fact\
+            \ read from the website"
+          nullable: true
           type: string
         origin:
           description: "site or verification: read from the brand's website; customer_choice,\
@@ -38539,10 +40739,45 @@ components:
       - title
       - topic
       type: object
+    FactCheckSheetRef:
+      description: "The fact sheet the response reads, or null for the checks against\
+        \ the brand's website"
+      example:
+        id: 6
+        name: name
+        period: period
+        status: draft
+      nullable: true
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        period:
+          description: "The period its facts cover, such as 9M 2026; null when its\
+            \ facts are simply true now"
+          nullable: true
+          type: string
+        status:
+          enum:
+          - draft
+          - active
+          - archived
+          type: string
+      required:
+      - id
+      - name
+      - status
+      type: object
     FactCheckSummaryResponse:
       example:
         project_id: 0
         enabled: true
+        fact_sheet:
+          id: 6
+          name: name
+          period: period
+          status: draft
         from: 2000-01-23
         to: 2000-01-23
         model: model
@@ -38550,24 +40785,24 @@ components:
         facts_refreshed_at: 2000-01-23T04:56:07.000+00:00
         first_results_at: 2000-01-23T04:56:07.000+00:00
         first_check:
-          checked: 6
-          total: 1
+          checked: 1
+          total: 5
         answers_checked: 5
-        answers_with_error: 5
-        accuracy: 2.3021358869347655
-        answers_waiting: 7
-        findings_verifying: 9
+        answers_with_error: 2
+        accuracy: 7.061401241503109
+        answers_waiting: 9
+        findings_verifying: 3
         findings:
-          confirmed: 3
-          partly_true: 2
-          not_error: 4
-        pages_stating_errors: 7
+          confirmed: 2
+          partly_true: 4
+          not_error: 7
+        pages_stating_errors: 1
         granularity: granularity
         accuracy_series:
         - date: 2000-01-23
-          value: 1.2315135367772556
+          value: 1.0246457001441578
         - date: 2000-01-23
-          value: 1.2315135367772556
+          value: 1.0246457001441578
         app_url: app_url
         request_id: request_id
       properties:
@@ -38577,6 +40812,8 @@ components:
           description: Fact Check is on for the project. When false every count is
             zero.
           type: boolean
+        fact_sheet:
+          $ref: "#/components/schemas/FactCheckSheetRef"
         from:
           format: date
           type: string
@@ -38590,7 +40827,7 @@ components:
         facts_status:
           description: "The read of the brand's site: idle before the first read,\
             \ building while it runs, ready once read, failed when the last read failed;\
-            \ null while Fact Check is off"
+            \ null while Fact Check is off and for a fact sheet"
           nullable: true
           type: string
         facts_refreshed_at:
@@ -38598,7 +40835,8 @@ components:
           nullable: true
           type: string
         first_results_at:
-          description: When the first check finished. Null until then.
+          description: "When the first check against the website finished. Null until\
+            \ then, and for a fact sheet."
           format: date-time
           nullable: true
           type: string
@@ -38660,38 +40898,39 @@ components:
         from: 2000-01-23
         to: 2000-01-23
         filters:
+          fact_sheet_id: 6
           status: status
           model: model
           fixed: true
-        page: 6
-        per_page: 1
+        page: 1
+        per_page: 5
         total: 5
         data:
-        - id: 5
+        - id: 2
           title: title
           truth: truth
           topic: pricing
           severity: high
           status: confirmed
           fixed_at: 2000-01-23T04:56:07.000+00:00
-          answers: 2
-          share: 7.061401241503109
+          answers: 7
+          share: 9.301444243932576
           last_seen_at: 2000-01-23T04:56:07.000+00:00
           own_site: true
-          fact_id: 9
+          fact_id: 3
           app_url: app_url
-        - id: 5
+        - id: 2
           title: title
           truth: truth
           topic: pricing
           severity: high
           status: confirmed
           fixed_at: 2000-01-23T04:56:07.000+00:00
-          answers: 2
-          share: 7.061401241503109
+          answers: 7
+          share: 9.301444243932576
           last_seen_at: 2000-01-23T04:56:07.000+00:00
           own_site: true
-          fact_id: 9
+          fact_id: 3
           app_url: app_url
         request_id: request_id
       properties:
@@ -38732,6 +40971,8 @@ components:
       - properties:
           project_id:
             type: integer
+          fact_sheet:
+            $ref: "#/components/schemas/FactCheckSheetRef"
           from:
             format: date
             type: string
@@ -38825,6 +41066,11 @@ components:
         status: confirmed
         fixed_at: 2000-01-23T04:56:07.000+00:00
         project_id: 6
+        fact_sheet:
+          id: 6
+          name: name
+          period: period
+          status: draft
         from: 2000-01-23
         to: 2000-01-23
         explanation: explanation
@@ -38839,6 +41085,7 @@ components:
           statement: statement
           topic: pricing
           status: status
+          period: period
           origin: site
           team: true
           source_url: source_url
@@ -38890,9 +41137,9 @@ components:
         granularity: granularity
         series:
         - date: 2000-01-23
-          value: 1.2315135367772556
+          value: 1.0246457001441578
         - date: 2000-01-23
-          value: 1.2315135367772556
+          value: 1.0246457001441578
         fix_impact:
           before:
             checked: 2
@@ -38920,6 +41167,11 @@ components:
       example:
         project_id: 0
         enabled: true
+        fact_sheet:
+          id: 6
+          name: name
+          period: period
+          status: draft
         filters:
           status: status
         max_facts: 6
@@ -38931,6 +41183,7 @@ components:
           statement: statement
           topic: pricing
           status: status
+          period: period
           origin: site
           team: true
           source_url: source_url
@@ -38941,6 +41194,7 @@ components:
           statement: statement
           topic: pricing
           status: status
+          period: period
           origin: site
           team: true
           source_url: source_url
@@ -38954,6 +41208,8 @@ components:
         enabled:
           description: Fact Check is on for the project. When false data is empty.
           type: boolean
+        fact_sheet:
+          $ref: "#/components/schemas/FactCheckSheetRef"
         filters:
           $ref: "#/components/schemas/FactCheckFactsResponse_filters"
         max_facts:
@@ -38961,7 +41217,7 @@ components:
           type: integer
         facts_status:
           description: "idle, building, ready or failed, as in GET /fact_check/summary;\
-            \ null while Fact Check is off"
+            \ null while Fact Check is off and for a fact sheet"
           nullable: true
           type: string
         facts_refreshed_at:
@@ -38981,6 +41237,142 @@ components:
       - enabled
       - project_id
       - total
+      type: object
+    FactCheckSheetsResponse:
+      example:
+        project_id: 0
+        enabled: true
+        filters:
+          status: status
+        page: 6
+        per_page: 1
+        total: 5
+        data:
+        - id: 5
+          name: name
+          period: period
+          status: draft
+          checks_from: 2000-01-23
+          checks_until: 2000-01-23
+          collection:
+            id: 2
+            name: name
+          facts: 7
+          answers_checked: 9
+          errors: 3
+          created_at: 2000-01-23T04:56:07.000+00:00
+          app_url: app_url
+        - id: 5
+          name: name
+          period: period
+          status: draft
+          checks_from: 2000-01-23
+          checks_until: 2000-01-23
+          collection:
+            id: 2
+            name: name
+          facts: 7
+          answers_checked: 9
+          errors: 3
+          created_at: 2000-01-23T04:56:07.000+00:00
+          app_url: app_url
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        enabled:
+          description: Fact Check is on for the project. When false data is empty.
+          type: boolean
+        filters:
+          $ref: "#/components/schemas/FactCheckFactsResponse_filters"
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        data:
+          items:
+            $ref: "#/components/schemas/FactCheckSheet"
+          type: array
+        request_id:
+          type: string
+      required:
+      - data
+      - enabled
+      - project_id
+      - total
+      type: object
+    FactCheckSheet:
+      example:
+        id: 5
+        name: name
+        period: period
+        status: draft
+        checks_from: 2000-01-23
+        checks_until: 2000-01-23
+        collection:
+          id: 2
+          name: name
+        facts: 7
+        answers_checked: 9
+        errors: 3
+        created_at: 2000-01-23T04:56:07.000+00:00
+        app_url: app_url
+      properties:
+        id:
+          description: Pass it as fact_sheet_id to the other Fact Check endpoints
+          type: integer
+        name:
+          type: string
+        period:
+          description: "The period its facts cover, such as 9M 2026; null when its\
+            \ facts are simply true now"
+          nullable: true
+          type: string
+        status:
+          description: "draft: checks nothing yet; active: checks answers; archived:\
+            \ replaced, ended or stopped, keeps its results"
+          enum:
+          - draft
+          - active
+          - archived
+          type: string
+        checks_from:
+          description: It checks answers from this day
+          format: date
+          type: string
+        checks_until:
+          description: "The last day it checks answers, or null to check until another\
+            \ fact sheet replaces it"
+          format: date
+          nullable: true
+          type: string
+        collection:
+          $ref: "#/components/schemas/FactCheckSheet_collection"
+        facts:
+          description: Accepted facts it checks answers against
+          type: integer
+        answers_checked:
+          description: Answers it checked to date
+          type: integer
+        errors:
+          description: Its confirmed errors
+          type: integer
+        created_at:
+          format: date-time
+          type: string
+        app_url:
+          description: The fact sheet's results in the app
+          type: string
+      required:
+      - answers_checked
+      - checks_from
+      - errors
+      - facts
+      - id
+      - name
+      - status
       type: object
     ApiError:
       example:
@@ -41303,6 +43695,7 @@ components:
       example:
         model: model
         country_code: country_code
+        location_id: location_id
         language_code: language_code
         collection_id: collection_id
         prompt_type: prompt_type
@@ -41312,6 +43705,9 @@ components:
           type: string
         country_code:
           description: Comma-separated country codes
+          type: string
+        location_id:
+          description: Comma-separated location ids or none
           type: string
         language_code:
           description: Comma-separated language codes
@@ -42026,6 +44422,19 @@ components:
       example:
         country_code: country_code
         language_code: language_code
+        location:
+          id: 1
+          label: label
+          kind: city
+          latitude: 1.4894159098541704
+          longitude: 6.84685269835264
+          radius_m: 7
+          country_code: country_code
+          region: region
+          city: city
+          district: district
+          postal_code: postal_code
+          timezone: timezone
       properties:
         country_code:
           nullable: true
@@ -42033,6 +44442,8 @@ components:
         language_code:
           nullable: true
           type: string
+        location:
+          $ref: "#/components/schemas/TrackingLocation"
       type: object
     ProjectDraftRecord_competitors_inner:
       example:
@@ -42380,12 +44791,16 @@ components:
       example:
         id: 2
         raw_input: raw_input
+        location_id: 7
         status: created
       properties:
         id:
           type: integer
         raw_input:
           type: string
+        location_id:
+          nullable: true
+          type: integer
         status:
           enum:
           - created
@@ -43462,6 +45877,7 @@ components:
         prompt: prompt
         country_code: country_code
         language_code: language_code
+        location_id: 6
         tags:
         - tags
         - tags
@@ -43479,6 +45895,11 @@ components:
         language_code:
           description: ISO language code or language name (default the project language)
           type: string
+        location_id:
+          description: Optional saved tracking location ID in this project (must match
+            the row's country_code). Currently rolling out; accounts outside the rollout
+            receive 403 ERR_INTEGRATION_UNAVAILABLE.
+          type: integer
         tags:
           description: "Tag names for this prompt, created when missing"
           items:
@@ -43501,10 +45922,11 @@ components:
       - row
       type: object
     FactCheckSummaryResponse_first_check:
-      description: "Answers checked so far out of every answer queued, project-wide"
+      description: "Answers checked so far out of every answer queued, project-wide\
+        \ (the fact sheet's alone with fact_sheet_id)"
       example:
-        checked: 6
-        total: 1
+        checked: 1
+        total: 5
       properties:
         checked:
           type: integer
@@ -43514,9 +45936,9 @@ components:
     FactCheckSummaryResponse_findings:
       description: "Findings with answers in the window, by status"
       example:
-        confirmed: 3
-        partly_true: 2
-        not_error: 4
+        confirmed: 2
+        partly_true: 4
+        not_error: 7
       properties:
         confirmed:
           type: integer
@@ -43527,10 +45949,14 @@ components:
       type: object
     FactCheckFindingsResponse_filters:
       example:
+        fact_sheet_id: 6
         status: status
         model: model
         fixed: true
       properties:
+        fact_sheet_id:
+          nullable: true
+          type: integer
         status:
           type: string
         model:
@@ -43572,18 +45998,18 @@ components:
         - share
         type: object
       example:
-        id: 5
+        id: 2
         title: title
         truth: truth
         topic: pricing
         severity: high
         status: confirmed
         fixed_at: 2000-01-23T04:56:07.000+00:00
-        answers: 2
-        share: 7.061401241503109
+        answers: 7
+        share: 9.301444243932576
         last_seen_at: 2000-01-23T04:56:07.000+00:00
         own_site: true
-        fact_id: 9
+        fact_id: 3
         app_url: app_url
     FactCheckFindingResponse_allOf_fact:
       description: The fact it contradicts; null when the finding has none
@@ -43592,6 +46018,7 @@ components:
         statement: statement
         topic: pricing
         status: status
+        period: period
         origin: site
         team: true
         source_url: source_url
@@ -43619,6 +46046,11 @@ components:
           description: "active (in use), conflict (waiting for the team to pick a\
             \ side), off (turned off by the team); a finding's fact may also be superseded\
             \ or rejected"
+          type: string
+        period:
+          description: The period a fact sheet's figure covers; null for a fact that
+            is simply true now and for every fact read from the website
+          nullable: true
           type: string
         origin:
           description: "site or verification: read from the brand's website; customer_choice,\
@@ -43773,6 +46205,19 @@ components:
           nullable: true
           type: string
       type: object
+    FactCheckSheet_collection:
+      description: The collection whose prompts it checks; null once that collection
+        was deleted
+      example:
+        id: 2
+        name: name
+      nullable: true
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+      type: object
     ApiError_error:
       example:
         code: ERR_MISSING_AUTH
@@ -43809,6 +46254,8 @@ components:
           - ERR_WEB_ANALYTICS_UPSTREAM
           - ERR_AGENT_TRAFFIC_NOT_CONNECTED
           - ERR_BING_WEBMASTER_NOT_CONNECTED
+          - ERR_LOCATION_IN_USE
+          - ERR_LOCATION_AMBIGUOUS
           - ERR_INVALID_PARAM
           - ERR_INVALID_RANGE
           - ERR_LIMIT_REACHED

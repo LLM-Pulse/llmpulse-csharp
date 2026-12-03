@@ -8,6 +8,7 @@ Name | Type | Description | Notes
 **Model** | **string** |  | [optional] 
 **CollectionId** | **string** |  | [optional] 
 **CountryCode** | **string** |  | [optional] 
+**LocationId** | **string** |  | [optional] 
 **LanguageCode** | **string** |  | [optional] 
 **Prompt** | **int** |  | [optional] 
 **BrandKind** | **string** |  | [optional] 
