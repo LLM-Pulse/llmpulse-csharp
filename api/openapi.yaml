@@ -9,7 +9,7 @@ info:
     name: MIT
     url: https://opensource.org/license/mit
   title: LLM Pulse API
-  version: 1.109.1
+  version: 1.110.0
 servers:
 - description: Production API
   url: https://api.llmpulse.ai/api/v1
@@ -76,6 +76,11 @@ tags:
     \ brand against its competitors, and the custom AI studies you define over any\
     \ subjects and dimensions. Requires reputation monitoring."
   name: Reputation & Studies
+- description: "What AI answers say about your brand that its own website contradicts:\
+    \ the accuracy of the checked answers, the confirmed errors with the pages that\
+    \ state them, and the facts read from the site or set by your team. Read-only.\
+    \ Scale plan and above."
+  name: Fact Check
 - description: "Google Search Console performance data (impressions, clicks, CTR,\
     \ average position) for projects with a connected GSC property: headline totals,\
     \ time series, top queries and top pages. Growth plan and above."
@@ -11897,6 +11902,602 @@ paths:
         \ model, subject, dimension and attribute, with score and reasoning."
       x-mcp-tool: get_study_report
       x-plan: reputation_access
+  /fact_check/summary:
+    get:
+      description: "Whether Fact Check is on for the project and, over the window,\
+        \ the accuracy: the percentage of checked AI answers that hold no confirmed\
+        \ error about the brand (null until an answer was checked), with answers_checked\
+        \ and answers_with_error, and the accuracy per tracking period (accuracy_series,\
+        \ granularity day, week or month from the account tracking cadence). findings\
+        \ counts the findings with answers in the window by status: confirmed errors,\
+        \ partly_true claims (true only for some plans or cases, counted against nothing)\
+        \ and not_error (reviewed as correct); pages_stating_errors counts the cited\
+        \ pages that state a confirmed error. Fact Check reads facts from the brand's\
+        \ own website and checks AI answers against them; a second pass against the\
+        \ live site confirms each error before it counts. first_results_at is null\
+        \ until the first check finished, and first_check counts its progress; answers_waiting\
+        \ and findings_verifying count the work still queued. Those three cover the\
+        \ whole project, whatever the window or model; model narrows every other count\
+        \ to one AI model. With enabled false (Fact Check is off for the project)\
+        \ every count is zero and accuracy null. Requires the Scale plan or above:\
+        \ otherwise ERR_PLAN_REQUIRED. Not available on a white-label portal domain\
+        \ (ERR_INTEGRATION_UNAVAILABLE)."
+      operationId: getFactCheckSummary
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "Number of days to look back, today included (alternative to\
+          \ from/to, which win when both are given). At most 1500. A value that is\
+          \ not a plain positive number returns 422 ERR_INVALID_PARAM even beside\
+          \ from/to."
+        explode: true
+        in: query
+        name: range
+        required: false
+        schema:
+          maximum: 1500
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Start date (YYYY-MM-DD). Without from and to, the window is\
+          \ the last 30 days, today included; with only to, from is 30 days before\
+          \ today."
+        explode: true
+        in: query
+        name: from
+        required: false
+        schema:
+          format: date
+          type: string
+        style: form
+      - description: "End date (YYYY-MM-DD), inclusive. Defaults to today."
+        explode: true
+        in: query
+        name: to
+        required: false
+        schema:
+          format: date
+          type: string
+        style: form
+      - description: "Filter by one AI model. It must be a model enabled for the API\
+          \ key's user: an unknown value, or a model the user has not enabled, returns\
+          \ 422 ERR_INVALID_PARAM with the valid values in the message."
+        explode: true
+        in: query
+        name: model
+        required: false
+        schema:
+          enum:
+          - chatgpt
+          - perplexity
+          - ai_mode
+          - ai_overview
+          - gemini
+          - copilot
+          - amazon_rufus
+          - claude
+          - grok
+          - deepseek
+          - naver_ai
+          - baidu_ai
+          - meta_ai
+          - naver_ai_tab
+          - qwen
+          - doubao
+          - bing_ai_mode
+          - bing_ai_overview
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactCheckSummaryResponse"
+          description: Fact Check summary
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PLAN_REQUIRED
+                  message: Scale plan or above required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Endpoint requires a higher plan tier
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Fact Check summary (Scale plan or above)
+      tags:
+      - Fact Check
+      x-llms-description: "Fact Check accuracy of a project over a date range: the\
+        \ share of checked AI answers with no confirmed error about the brand, its\
+        \ trend per tracking period, and the findings by status (Scale plan or above)."
+      x-mcp-tool: get_fact_check_summary
+      x-plan: fact_check_plan
+  /fact_check/findings:
+    get:
+      description: "The findings with answers in the window: wrong statements AI answers\
+        \ make about the brand, each grouping every answer that repeats it. Each row\
+        \ carries the title (what the answers say), the truth (from the brand's facts),\
+        \ topic, severity (high for pricing, plans and policies, medium for product\
+        \ and coverage, low otherwise), answers in the window, share (percentage of\
+        \ the answers checked in the window that repeat it), last_seen_at, fixed_at\
+        \ (when someone marked its source fixed in the app), own_site (a page of the\
+        \ brand's own site states it, so the fix is on that site), fact_id and app_url.\
+        \ status confirmed (default) lists the errors a second pass against the live\
+        \ site confirmed; partly_true lists claims true only for some plans or cases;\
+        \ not_error lists the ones reviewed as correct. The most serious come first,\
+        \ then the most repeated. fixed=true or false keeps only the findings marked\
+        \ fixed or not; model keeps only the answers of one AI model, for answers\
+        \ and share alike. A finding whose fact the brand's team turned off is left\
+        \ out. Empty, with enabled false, when Fact Check is off for the project.\
+        \ Requires the Scale plan or above."
+      operationId: listFactCheckFindings
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "Number of days to look back, today included (alternative to\
+          \ from/to, which win when both are given). At most 1500. A value that is\
+          \ not a plain positive number returns 422 ERR_INVALID_PARAM even beside\
+          \ from/to."
+        explode: true
+        in: query
+        name: range
+        required: false
+        schema:
+          maximum: 1500
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Start date (YYYY-MM-DD). Without from and to, the window is\
+          \ the last 30 days, today included; with only to, from is 30 days before\
+          \ today."
+        explode: true
+        in: query
+        name: from
+        required: false
+        schema:
+          format: date
+          type: string
+        style: form
+      - description: "End date (YYYY-MM-DD), inclusive. Defaults to today."
+        explode: true
+        in: query
+        name: to
+        required: false
+        schema:
+          format: date
+          type: string
+        style: form
+      - description: "confirmed (default): confirmed errors; partly_true: true only\
+          \ for some plans or cases; not_error: reviewed as correct."
+        explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          default: confirmed
+          enum:
+          - confirmed
+          - partly_true
+          - not_error
+          type: string
+        style: form
+      - description: "Filter by one AI model. It must be a model enabled for the API\
+          \ key's user: an unknown value, or a model the user has not enabled, returns\
+          \ 422 ERR_INVALID_PARAM with the valid values in the message."
+        explode: true
+        in: query
+        name: model
+        required: false
+        schema:
+          enum:
+          - chatgpt
+          - perplexity
+          - ai_mode
+          - ai_overview
+          - gemini
+          - copilot
+          - amazon_rufus
+          - claude
+          - grok
+          - deepseek
+          - naver_ai
+          - baidu_ai
+          - meta_ai
+          - naver_ai_tab
+          - qwen
+          - doubao
+          - bing_ai_mode
+          - bing_ai_overview
+          type: string
+        style: form
+      - description: "true: only findings marked fixed; false: only those not marked\
+          \ fixed. Omit for both."
+        explode: true
+        in: query
+        name: fixed
+        required: false
+        schema:
+          type: boolean
+        style: form
+      - explode: true
+        in: query
+        name: page
+        required: false
+        schema:
+          default: 1
+          minimum: 1
+          type: integer
+        style: form
+      - explode: true
+        in: query
+        name: per_page
+        required: false
+        schema:
+          default: 20
+          maximum: 100
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Rectangular output for BI tools (Tableau, Excel, Sheets, ELT).\
+          \ Omit for the default nested JSON. 'flat' returns the same metadata plus\
+          \ 'columns' and 'rows'; 'csv' returns those rows as text/csv. Errors are\
+          \ always returned as JSON."
+        explode: true
+        in: query
+        name: output
+        required: false
+        schema:
+          enum:
+          - flat
+          - csv
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactCheckFindingsResponse"
+          description: Paginated findings
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PLAN_REQUIRED
+                  message: Scale plan or above required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Endpoint requires a higher plan tier
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: List Fact Check findings (Scale plan or above)
+      tags:
+      - Fact Check
+      x-llms-description: "Fact Check findings of a project: wrong statements AI answers\
+        \ make about the brand, with the truth, severity, answers that repeat each\
+        \ one and their share, ranked and paginated; filter by status, model and fixed\
+        \ (Scale plan or above)."
+      x-mcp-tool: list_fact_check_findings
+      x-plan: fact_check_plan
+  /fact_check/findings/{id}:
+    get:
+      description: "One finding from GET /fact_check/findings: title (what AI answers\
+        \ say), truth, explanation (why it is wrong) with the evidence quote and URL\
+        \ from the brand's site, the fact it contradicts, answers in the window that\
+        \ repeat it and their share of the answers checked, answers per AI model and\
+        \ the five latest example answers (claim, quote, prompt, model, app_url),\
+        \ all time. pages lists the cited pages that state the error, each with its\
+        \ verdict, quote, ownership (owned, competitor or third_party) and action\
+        \ (update_page, request_correction or publish_correction); pages_checked is\
+        \ false while they are still being read. series is the share per tracking\
+        \ period over the window, and fix_impact, once the finding is marked fixed,\
+        \ compares how often answers repeated it in the 30 days before the fix and\
+        \ since (share null when no answer was checked in that span). series is empty\
+        \ and fix_impact null for a not_error finding. An id the project does not\
+        \ show, or any id while Fact Check is off, returns 404 ERR_NOT_FOUND. Requires\
+        \ the Scale plan or above."
+      operationId: getFactCheckFinding
+      parameters:
+      - description: The finding id from GET /fact_check/findings
+        explode: false
+        in: path
+        name: id
+        required: true
+        schema:
+          type: integer
+        style: simple
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "Number of days to look back, today included (alternative to\
+          \ from/to, which win when both are given). At most 1500. A value that is\
+          \ not a plain positive number returns 422 ERR_INVALID_PARAM even beside\
+          \ from/to."
+        explode: true
+        in: query
+        name: range
+        required: false
+        schema:
+          maximum: 1500
+          minimum: 1
+          type: integer
+        style: form
+      - description: "Start date (YYYY-MM-DD). Without from and to, the window is\
+          \ the last 30 days, today included; with only to, from is 30 days before\
+          \ today."
+        explode: true
+        in: query
+        name: from
+        required: false
+        schema:
+          format: date
+          type: string
+        style: form
+      - description: "End date (YYYY-MM-DD), inclusive. Defaults to today."
+        explode: true
+        in: query
+        name: to
+        required: false
+        schema:
+          format: date
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactCheckFindingResponse"
+          description: The finding
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PLAN_REQUIRED
+                  message: Scale plan or above required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Endpoint requires a higher plan tier
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: Get a Fact Check finding (Scale plan or above)
+      tags:
+      - Fact Check
+      x-llms-description: "One Fact Check finding: the wrong claim, the truth and\
+        \ the fact it contradicts, example answers, answers per model, the cited pages\
+        \ that state it and what to do about each, its trend and the effect of a fix\
+        \ (Scale plan or above)."
+      x-mcp-tool: get_fact_check_finding
+      x-plan: fact_check_plan
+  /fact_check/facts:
+    get:
+      description: "The facts Fact Check checks AI answers against: statements about\
+        \ the brand read from its own website, or set by the brand's team (team true;\
+        \ origin customer_edit when reworded, with the site's wording in original_statement,\
+        \ manual when added by hand, customer_choice when the team picked a side),\
+        \ each with its topic, source_url and observed_on. status active facts are\
+        \ in use; conflict facts are what the site says against itself or against\
+        \ the team's fact, grouped by conflict_key, waiting for the team to pick the\
+        \ true one in the app; off facts were turned off by the team and are never\
+        \ used until turned back on. Omit status for all three. facts_status says\
+        \ whether the site is being read (building), was read (ready) or the last\
+        \ read failed, and facts_refreshed_at when it was last read; at most max_facts\
+        \ facts are active. Empty, with enabled false, when Fact Check is off for\
+        \ the project. Requires the Scale plan or above."
+      operationId: listFactCheckFacts
+      parameters:
+      - description: Project ID
+        explode: true
+        in: query
+        name: project_id
+        required: true
+        schema:
+          type: integer
+        style: form
+      - description: "active (in use), conflict (waiting for the team to pick a side)\
+          \ or off (turned off). Omit for all three."
+        explode: true
+        in: query
+        name: status
+        required: false
+        schema:
+          enum:
+          - active
+          - conflict
+          - "off"
+          type: string
+        style: form
+      - description: "Rectangular output for BI tools (Tableau, Excel, Sheets, ELT).\
+          \ Omit for the default nested JSON. 'flat' returns the same metadata plus\
+          \ 'columns' and 'rows'; 'csv' returns those rows as text/csv. Errors are\
+          \ always returned as JSON."
+        explode: true
+        in: query
+        name: output
+        required: false
+        schema:
+          enum:
+          - flat
+          - csv
+          type: string
+        style: form
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FactCheckFactsResponse"
+          description: The project's facts
+        "401":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_MISSING_AUTH
+                  message: missing_authorization
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Authentication failed
+        "403":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PLAN_REQUIRED
+                  message: Scale plan or above required
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Endpoint requires a higher plan tier
+        "404":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_PROJECT_NOT_FOUND
+                  message: project_not_found
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Resource not found
+        "422":
+          content:
+            application/json:
+              example:
+                error:
+                  code: ERR_INVALID_PARAM
+                  message: invalid metrics
+                request_id: abc-123
+              schema:
+                $ref: "#/components/schemas/ApiError"
+          description: Invalid parameters
+      summary: List Fact Check facts (Scale plan or above)
+      tags:
+      - Fact Check
+      x-llms-description: "The facts Fact Check checks AI answers against: statements\
+        \ read from the brand's website or set by its team, with their status (active,\
+        \ conflict or off), topic and source (Scale plan or above)."
+      x-mcp-tool: list_fact_check_facts
+      x-plan: fact_check_plan
   /search_console/properties:
     get:
       description: "The Google Search Console properties connected to the project,\
@@ -19777,6 +20378,40 @@ components:
         maximum: 487
         minimum: 1
         type: integer
+      style: form
+    FactCheckRange:
+      description: "Number of days to look back, today included (alternative to from/to,\
+        \ which win when both are given). At most 1500. A value that is not a plain\
+        \ positive number returns 422 ERR_INVALID_PARAM even beside from/to."
+      explode: true
+      in: query
+      name: range
+      required: false
+      schema:
+        maximum: 1500
+        minimum: 1
+        type: integer
+      style: form
+    FactCheckFrom:
+      description: "Start date (YYYY-MM-DD). Without from and to, the window is the\
+        \ last 30 days, today included; with only to, from is 30 days before today."
+      explode: true
+      in: query
+      name: from
+      required: false
+      schema:
+        format: date
+        type: string
+      style: form
+    FactCheckTo:
+      description: "End date (YYYY-MM-DD), inclusive. Defaults to today."
+      explode: true
+      in: query
+      name: to
+      required: false
+      schema:
+        format: date
+        type: string
       style: form
     BingSort:
       description: "Sort key. impressions, clicks and ctr sort descending, the two\
@@ -37771,6 +38406,582 @@ components:
       - request_id
       - url_list_id
       type: object
+    FactCheckSeriesPoint:
+      example:
+        date: 2000-01-23
+        value: 1.2315135367772556
+      properties:
+        date:
+          description: First day of the tracking period
+          format: date
+          type: string
+        value:
+          description: "Percentage, 0 to 100"
+          type: number
+      required:
+      - date
+      - value
+      type: object
+    FactCheckFact:
+      example:
+        id: 5
+        statement: statement
+        topic: pricing
+        status: status
+        origin: site
+        team: true
+        source_url: source_url
+        observed_on: 2000-01-23
+        original_statement: original_statement
+        conflict_key: conflict_key
+      properties:
+        id:
+          type: integer
+        statement:
+          type: string
+        topic:
+          enum:
+          - pricing
+          - plans
+          - product
+          - policies
+          - support
+          - company
+          - coverage
+          - other
+          type: string
+        status:
+          description: "active (in use), conflict (waiting for the team to pick a\
+            \ side), off (turned off by the team); a finding's fact may also be superseded\
+            \ or rejected"
+          type: string
+        origin:
+          description: "site or verification: read from the brand's website; customer_choice,\
+            \ customer_edit, manual: set by the brand's team"
+          enum:
+          - site
+          - verification
+          - customer_choice
+          - customer_edit
+          - manual
+          type: string
+        team:
+          description: Set by the brand's team rather than read from the site
+          type: boolean
+        source_url:
+          nullable: true
+          type: string
+        observed_on:
+          description: When the site was read for it
+          format: date
+          nullable: true
+          type: string
+        original_statement:
+          description: "The site's wording, when the team reworded the fact"
+          nullable: true
+          type: string
+        conflict_key:
+          description: Groups a conflict's options (the team's fact and what the site
+            says against it)
+          nullable: true
+          type: string
+      required:
+      - id
+      - origin
+      - statement
+      - status
+      - team
+      - topic
+      type: object
+    FactCheckFindingFields:
+      properties:
+        id:
+          type: integer
+        title:
+          description: What the AI answers say
+          type: string
+        truth:
+          description: "What is true, from the brand's facts"
+          nullable: true
+          type: string
+        topic:
+          enum:
+          - pricing
+          - plans
+          - product
+          - policies
+          - support
+          - company
+          - coverage
+          - other
+          type: string
+        severity:
+          enum:
+          - high
+          - medium
+          - low
+          type: string
+        status:
+          enum:
+          - confirmed
+          - partly_true
+          - not_error
+          type: string
+        fixed_at:
+          description: When someone marked the source of the error fixed
+          format: date-time
+          nullable: true
+          type: string
+      required:
+      - id
+      - severity
+      - status
+      - title
+      - topic
+      type: object
+    FactCheckSummaryResponse:
+      example:
+        project_id: 0
+        enabled: true
+        from: 2000-01-23
+        to: 2000-01-23
+        model: model
+        facts_status: facts_status
+        facts_refreshed_at: 2000-01-23T04:56:07.000+00:00
+        first_results_at: 2000-01-23T04:56:07.000+00:00
+        first_check:
+          checked: 6
+          total: 1
+        answers_checked: 5
+        answers_with_error: 5
+        accuracy: 2.3021358869347655
+        answers_waiting: 7
+        findings_verifying: 9
+        findings:
+          confirmed: 3
+          partly_true: 2
+          not_error: 4
+        pages_stating_errors: 7
+        granularity: granularity
+        accuracy_series:
+        - date: 2000-01-23
+          value: 1.2315135367772556
+        - date: 2000-01-23
+          value: 1.2315135367772556
+        app_url: app_url
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        enabled:
+          description: Fact Check is on for the project. When false every count is
+            zero.
+          type: boolean
+        from:
+          format: date
+          type: string
+        to:
+          format: date
+          type: string
+        model:
+          description: "The AI model the counts are narrowed to, or null for all"
+          nullable: true
+          type: string
+        facts_status:
+          description: "The read of the brand's site: idle before the first read,\
+            \ building while it runs, ready once read, failed when the last read failed;\
+            \ null while Fact Check is off"
+          nullable: true
+          type: string
+        facts_refreshed_at:
+          format: date-time
+          nullable: true
+          type: string
+        first_results_at:
+          description: When the first check finished. Null until then.
+          format: date-time
+          nullable: true
+          type: string
+        first_check:
+          $ref: "#/components/schemas/FactCheckSummaryResponse_first_check"
+        answers_checked:
+          description: Answers checked in the window
+          type: integer
+        answers_with_error:
+          description: Checked answers holding at least one confirmed error
+          type: integer
+        accuracy:
+          description: "Percentage of checked answers with no confirmed error, 0 to\
+            \ 100. Null until an answer was checked."
+          nullable: true
+          type: number
+        answers_waiting:
+          description: "Answers queued for a check, project-wide"
+          type: integer
+        findings_verifying:
+          description: "Findings waiting for the second pass against the live site,\
+            \ project-wide"
+          type: integer
+        findings:
+          $ref: "#/components/schemas/FactCheckSummaryResponse_findings"
+        pages_stating_errors:
+          description: Cited pages that state a confirmed error seen in the window
+          type: integer
+        granularity:
+          description: "The tracking period of accuracy_series: day, week or month,\
+            \ from the account tracking cadence; null while Fact Check is off"
+          nullable: true
+          type: string
+        accuracy_series:
+          description: "Accuracy per tracking period, only for periods with checked\
+            \ answers"
+          items:
+            $ref: "#/components/schemas/FactCheckSeriesPoint"
+          type: array
+        app_url:
+          description: The Fact Check page in the app
+          type: string
+        request_id:
+          type: string
+      required:
+      - accuracy
+      - accuracy_series
+      - answers_checked
+      - enabled
+      - findings
+      - from
+      - project_id
+      - to
+      type: object
+    FactCheckFindingsResponse:
+      example:
+        project_id: 0
+        enabled: true
+        from: 2000-01-23
+        to: 2000-01-23
+        filters:
+          status: status
+          model: model
+          fixed: true
+        page: 6
+        per_page: 1
+        total: 5
+        data:
+        - id: 5
+          title: title
+          truth: truth
+          topic: pricing
+          severity: high
+          status: confirmed
+          fixed_at: 2000-01-23T04:56:07.000+00:00
+          answers: 2
+          share: 7.061401241503109
+          last_seen_at: 2000-01-23T04:56:07.000+00:00
+          own_site: true
+          fact_id: 9
+          app_url: app_url
+        - id: 5
+          title: title
+          truth: truth
+          topic: pricing
+          severity: high
+          status: confirmed
+          fixed_at: 2000-01-23T04:56:07.000+00:00
+          answers: 2
+          share: 7.061401241503109
+          last_seen_at: 2000-01-23T04:56:07.000+00:00
+          own_site: true
+          fact_id: 9
+          app_url: app_url
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        enabled:
+          description: Fact Check is on for the project. When false data is empty.
+          type: boolean
+        from:
+          format: date
+          type: string
+        to:
+          format: date
+          type: string
+        filters:
+          $ref: "#/components/schemas/FactCheckFindingsResponse_filters"
+        page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+        data:
+          items:
+            $ref: "#/components/schemas/FactCheckFindingsResponse_data_inner"
+          type: array
+        request_id:
+          type: string
+      required:
+      - data
+      - enabled
+      - project_id
+      - total
+      type: object
+    FactCheckFindingResponse:
+      allOf:
+      - $ref: "#/components/schemas/FactCheckFindingFields"
+      - properties:
+          project_id:
+            type: integer
+          from:
+            format: date
+            type: string
+          to:
+            format: date
+            type: string
+          explanation:
+            description: Why the claim is wrong
+            nullable: true
+            type: string
+          evidence_quote:
+            description: What the brand's site says
+            nullable: true
+            type: string
+          evidence_url:
+            nullable: true
+            type: string
+          outdated:
+            description: The claim was true once; the site has since changed
+            type: boolean
+          first_seen_at:
+            format: date-time
+            nullable: true
+            type: string
+          last_seen_at:
+            format: date-time
+            nullable: true
+            type: string
+          own_site:
+            description: A page of the brand's own site states it
+            type: boolean
+          fact:
+            $ref: "#/components/schemas/FactCheckFindingResponse_allOf_fact"
+          answers:
+            description: Answers in the window that repeat it
+            type: integer
+          share:
+            description: "Percentage of the answers checked in the window that repeat\
+              \ it, 0 to 100"
+            type: number
+          models:
+            description: "Answers that repeat it per AI model, all time"
+            items:
+              $ref: "#/components/schemas/FactCheckFindingResponse_allOf_models"
+            type: array
+          examples:
+            description: "The latest answers that repeat it, all time (at most 5)"
+            items:
+              $ref: "#/components/schemas/FactCheckFindingResponse_allOf_examples"
+            type: array
+          pages_checked:
+            description: False while the cited pages are still being read
+            type: boolean
+          pages:
+            description: Cited pages that state the error
+            items:
+              $ref: "#/components/schemas/FactCheckFindingResponse_allOf_pages"
+            type: array
+          granularity:
+            description: "The tracking period of series: day, week or month; null\
+              \ for a not_error finding"
+            nullable: true
+            type: string
+          series:
+            description: "Share of the answers checked that repeat it, per tracking\
+              \ period"
+            items:
+              $ref: "#/components/schemas/FactCheckSeriesPoint"
+            type: array
+          fix_impact:
+            $ref: "#/components/schemas/FactCheckFindingResponse_allOf_fix_impact"
+          app_url:
+            type: string
+          request_id:
+            type: string
+        required:
+        - answers
+        - examples
+        - models
+        - pages
+        - project_id
+        - series
+        - share
+        type: object
+      example:
+        id: 0
+        title: title
+        truth: truth
+        topic: pricing
+        severity: high
+        status: confirmed
+        fixed_at: 2000-01-23T04:56:07.000+00:00
+        project_id: 6
+        from: 2000-01-23
+        to: 2000-01-23
+        explanation: explanation
+        evidence_quote: evidence_quote
+        evidence_url: evidence_url
+        outdated: true
+        first_seen_at: 2000-01-23T04:56:07.000+00:00
+        last_seen_at: 2000-01-23T04:56:07.000+00:00
+        own_site: true
+        fact:
+          id: 1
+          statement: statement
+          topic: pricing
+          status: status
+          origin: site
+          team: true
+          source_url: source_url
+          observed_on: 2000-01-23
+          original_statement: original_statement
+          conflict_key: conflict_key
+        answers: 5
+        share: 5.637376656633329
+        models:
+        - model: model
+          answers: 2
+        - model: model
+          answers: 2
+        examples:
+        - answer_id: 7
+          prompt_id: 9
+          prompt: prompt
+          model: model
+          executed_at: 2000-01-23T04:56:07.000+00:00
+          claim: claim
+          quote: quote
+          app_url: app_url
+        - answer_id: 7
+          prompt_id: 9
+          prompt: prompt
+          model: model
+          executed_at: 2000-01-23T04:56:07.000+00:00
+          claim: claim
+          quote: quote
+          app_url: app_url
+        pages_checked: true
+        pages:
+        - url: url
+          domain: domain
+          title: title
+          ownership: owned
+          verdict: states_wrong
+          cited_in: 3
+          quote: quote
+          action: update_page
+        - url: url
+          domain: domain
+          title: title
+          ownership: owned
+          verdict: states_wrong
+          cited_in: 3
+          quote: quote
+          action: update_page
+        granularity: granularity
+        series:
+        - date: 2000-01-23
+          value: 1.2315135367772556
+        - date: 2000-01-23
+          value: 1.2315135367772556
+        fix_impact:
+          before:
+            checked: 2
+            share: 4.145608029883936
+          after:
+            checked: 2
+            share: 4.145608029883936
+        app_url: app_url
+        request_id: request_id
+    FactCheckFixWindow:
+      example:
+        checked: 2
+        share: 4.145608029883936
+      properties:
+        checked:
+          description: Answers checked in that span
+          type: integer
+        share:
+          description: Percentage of them that repeat the finding; null when none
+            was checked
+          nullable: true
+          type: number
+      type: object
+    FactCheckFactsResponse:
+      example:
+        project_id: 0
+        enabled: true
+        filters:
+          status: status
+        max_facts: 6
+        facts_status: facts_status
+        facts_refreshed_at: 2000-01-23T04:56:07.000+00:00
+        total: 1
+        data:
+        - id: 5
+          statement: statement
+          topic: pricing
+          status: status
+          origin: site
+          team: true
+          source_url: source_url
+          observed_on: 2000-01-23
+          original_statement: original_statement
+          conflict_key: conflict_key
+        - id: 5
+          statement: statement
+          topic: pricing
+          status: status
+          origin: site
+          team: true
+          source_url: source_url
+          observed_on: 2000-01-23
+          original_statement: original_statement
+          conflict_key: conflict_key
+        request_id: request_id
+      properties:
+        project_id:
+          type: integer
+        enabled:
+          description: Fact Check is on for the project. When false data is empty.
+          type: boolean
+        filters:
+          $ref: "#/components/schemas/FactCheckFactsResponse_filters"
+        max_facts:
+          description: The most facts that can be active at once
+          type: integer
+        facts_status:
+          description: "idle, building, ready or failed, as in GET /fact_check/summary;\
+            \ null while Fact Check is off"
+          nullable: true
+          type: string
+        facts_refreshed_at:
+          format: date-time
+          nullable: true
+          type: string
+        total:
+          type: integer
+        data:
+          items:
+            $ref: "#/components/schemas/FactCheckFact"
+          type: array
+        request_id:
+          type: string
+      required:
+      - data
+      - enabled
+      - project_id
+      - total
+      type: object
     ApiError:
       example:
         error:
@@ -42288,6 +43499,279 @@ components:
       required:
       - error
       - row
+      type: object
+    FactCheckSummaryResponse_first_check:
+      description: "Answers checked so far out of every answer queued, project-wide"
+      example:
+        checked: 6
+        total: 1
+      properties:
+        checked:
+          type: integer
+        total:
+          type: integer
+      type: object
+    FactCheckSummaryResponse_findings:
+      description: "Findings with answers in the window, by status"
+      example:
+        confirmed: 3
+        partly_true: 2
+        not_error: 4
+      properties:
+        confirmed:
+          type: integer
+        partly_true:
+          type: integer
+        not_error:
+          type: integer
+      type: object
+    FactCheckFindingsResponse_filters:
+      example:
+        status: status
+        model: model
+        fixed: true
+      properties:
+        status:
+          type: string
+        model:
+          nullable: true
+          type: string
+        fixed:
+          nullable: true
+          type: boolean
+      type: object
+    FactCheckFindingsResponse_data_inner:
+      allOf:
+      - $ref: "#/components/schemas/FactCheckFindingFields"
+      - properties:
+          answers:
+            description: Answers in the window that repeat it
+            type: integer
+          share:
+            description: "Percentage of the answers checked in the window that repeat\
+              \ it, 0 to 100"
+            type: number
+          last_seen_at:
+            description: The latest answer in the window that repeats it
+            format: date-time
+            nullable: true
+            type: string
+          own_site:
+            description: "A page of the brand's own site states it, so the fix is\
+              \ on that site"
+            type: boolean
+          fact_id:
+            description: The fact it contradicts (GET /fact_check/facts)
+            nullable: true
+            type: integer
+          app_url:
+            description: The finding's page in the app
+            type: string
+        required:
+        - answers
+        - share
+        type: object
+      example:
+        id: 5
+        title: title
+        truth: truth
+        topic: pricing
+        severity: high
+        status: confirmed
+        fixed_at: 2000-01-23T04:56:07.000+00:00
+        answers: 2
+        share: 7.061401241503109
+        last_seen_at: 2000-01-23T04:56:07.000+00:00
+        own_site: true
+        fact_id: 9
+        app_url: app_url
+    FactCheckFindingResponse_allOf_fact:
+      description: The fact it contradicts; null when the finding has none
+      example:
+        id: 1
+        statement: statement
+        topic: pricing
+        status: status
+        origin: site
+        team: true
+        source_url: source_url
+        observed_on: 2000-01-23
+        original_statement: original_statement
+        conflict_key: conflict_key
+      nullable: true
+      properties:
+        id:
+          type: integer
+        statement:
+          type: string
+        topic:
+          enum:
+          - pricing
+          - plans
+          - product
+          - policies
+          - support
+          - company
+          - coverage
+          - other
+          type: string
+        status:
+          description: "active (in use), conflict (waiting for the team to pick a\
+            \ side), off (turned off by the team); a finding's fact may also be superseded\
+            \ or rejected"
+          type: string
+        origin:
+          description: "site or verification: read from the brand's website; customer_choice,\
+            \ customer_edit, manual: set by the brand's team"
+          enum:
+          - site
+          - verification
+          - customer_choice
+          - customer_edit
+          - manual
+          type: string
+        team:
+          description: Set by the brand's team rather than read from the site
+          type: boolean
+        source_url:
+          nullable: true
+          type: string
+        observed_on:
+          description: When the site was read for it
+          format: date
+          nullable: true
+          type: string
+        original_statement:
+          description: "The site's wording, when the team reworded the fact"
+          nullable: true
+          type: string
+        conflict_key:
+          description: Groups a conflict's options (the team's fact and what the site
+            says against it)
+          nullable: true
+          type: string
+      required:
+      - id
+      - origin
+      - statement
+      - status
+      - team
+      - topic
+      type: object
+    FactCheckFindingResponse_allOf_models:
+      example:
+        model: model
+        answers: 2
+      properties:
+        model:
+          type: string
+        answers:
+          type: integer
+      type: object
+    FactCheckFindingResponse_allOf_examples:
+      example:
+        answer_id: 7
+        prompt_id: 9
+        prompt: prompt
+        model: model
+        executed_at: 2000-01-23T04:56:07.000+00:00
+        claim: claim
+        quote: quote
+        app_url: app_url
+      properties:
+        answer_id:
+          type: integer
+        prompt_id:
+          nullable: true
+          type: integer
+        prompt:
+          nullable: true
+          type: string
+        model:
+          type: string
+        executed_at:
+          format: date-time
+          type: string
+        claim:
+          type: string
+        quote:
+          description: The words of the answer
+          nullable: true
+          type: string
+        app_url:
+          description: The answer in the app
+          nullable: true
+          type: string
+      type: object
+    FactCheckFindingResponse_allOf_pages:
+      example:
+        url: url
+        domain: domain
+        title: title
+        ownership: owned
+        verdict: states_wrong
+        cited_in: 3
+        quote: quote
+        action: update_page
+      properties:
+        url:
+          type: string
+        domain:
+          nullable: true
+          type: string
+        title:
+          nullable: true
+          type: string
+        ownership:
+          enum:
+          - owned
+          - competitor
+          - third_party
+          type: string
+        verdict:
+          description: "states_wrong: the page states the error; both: it states the\
+            \ error and the truth"
+          enum:
+          - states_wrong
+          - both
+          type: string
+        cited_in:
+          description: Answers that cite the page next to the error
+          type: integer
+        quote:
+          nullable: true
+          type: string
+        action:
+          enum:
+          - update_page
+          - request_correction
+          - publish_correction
+          type: string
+      type: object
+    FactCheckFindingResponse_allOf_fix_impact:
+      description: "Once marked fixed, how often answers repeated it in the 30 days\
+        \ before the fix and since"
+      example:
+        before:
+          checked: 2
+          share: 4.145608029883936
+        after:
+          checked: 2
+          share: 4.145608029883936
+      nullable: true
+      properties:
+        before:
+          $ref: "#/components/schemas/FactCheckFixWindow"
+        after:
+          $ref: "#/components/schemas/FactCheckFixWindow"
+      type: object
+    FactCheckFactsResponse_filters:
+      example:
+        status: status
+      properties:
+        status:
+          nullable: true
+          type: string
       type: object
     ApiError_error:
       example:
